@@ -578,7 +578,11 @@ public final class RazlomManager {
             return false;
         }
         String permission = config.getString("quarantine.bypass-permission", "cwairdrop.bypass");
-        return permission == null || permission.isBlank() || !player.hasPermission(permission);
+        boolean bypass = player.hasPermission(AirDropManager.ADMIN_PERMISSION);
+        if (permission != null && !permission.isBlank()) {
+            bypass = bypass || player.hasPermission(permission);
+        }
+        return !bypass;
     }
 
     public boolean hasActiveEvent() {
