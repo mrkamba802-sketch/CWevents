@@ -9,6 +9,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.Silverfish;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -48,30 +49,114 @@ public final class RazlomOreListener implements Listener {
             return;
         }
 
-        double ordinary = Math.max(0.0, manager.getConfig().getDouble("instability.ordinary-chance", 65.0));
-        double gas = Math.max(0.0, manager.getConfig().getDouble("instability.gas-chance", 15.0));
-        double micro = Math.max(0.0, manager.getConfig().getDouble("instability.micro-explosion-chance", 10.0));
-        double jackpot = Math.max(0.0, manager.getConfig().getDouble("instability.jackpot-chance", 10.0));
-        double total = ordinary + gas + micro + jackpot;
-        if (total <= 0.0 || ordinary >= total) {
+        List<OreOutcome> passedOutcomes = new ArrayList<>();
+        addOutcomeIfPassed(passedOutcomes, OreOutcome.POISON,
+                "instability.poison-chance", 19.0);
+        addOutcomeIfPassed(passedOutcomes, OreOutcome.BLINDNESS,
+                "instability.blindness-chance", 17.0);
+        addOutcomeIfPassed(passedOutcomes, OreOutcome.TRIPLE_DROPS,
+                "instability.triple-drop-chance", 24.0);
+        addOutcomeIfPassed(passedOutcomes, OreOutcome.CREEPER_EXPLOSION,
+                "instability.explosion-chance", 28.0);
+        addOutcomeIfPassed(passedOutcomes, OreOutcome.SILVERFISH,
+                "instability.silverfish-chance", 49.0);
+
+        if (passedOutcomes.isEmpty()) {
             return;
         }
 
-        double roll = ThreadLocalRandom.current().nextDouble(total);
-        if (roll < ordinary) {
+        // Каждый шанс проверяется отдельно. Если сработало несколько,
+        // выбираем один результат случайно, чтобы эффекты не накладывались друг на друга.
+        OreOutcome outcome = passedOutcomes.get(
+                ThreadLocalRandom.current().nextInt(passedOutcomes.size()));
+        switch (outcome) {
+            case POISON -> applyOreEffect(player, PotionEffectType.POISON,
+                    "instability.poison-duration-seconds", 8,
+                    "instability.poison-amplifier", 3);
+            case BLINDNESS -> applyOreEffect(player, PotionEffectType.BLINDNESS,
+                    "instability.blindness-duration-seconds", 8,
+                    "instability.blindness-amplifier", 1);
+            case TRIPLE_DROPS -> multiplyOreDrops(event, player, tool, blockLocation, 3);
+            case CREEPER_EXPLOSION -> triggerCreeperExplosion(blockLocation);
+            case SILVERFISH -> spawnSilverfish(player, blockLocation);
+        }
+    }
+
+    private void addOutcomeIfPassed(List<OreOutcome> outcomes, OreOutcome outcome,
+                                    String configPath, double defaultChance) {
+        double chance = Math.max(0.0, Math.min(100.0,
+                manager.getConfig().getDouble(configPath, defaultChance)));
+        if (ThreadLocalRandom.current().nextDouble(100.0) < chance) {
+            outcomes.add(outcome);
+        }
+    }
+
+    private void applyOreEffect(Player player, PotionEffectType type,
+                                String durationPath, int defaultDuration,
+                                String amplifierPath, int defaultAmplifier) {
+        int duration = Math.max(1,
+                manager.getConfig().getInt(durationPath, defaultDuration)) * 20;
+        int amplifier = Math.max(0,
+                manager.getConfig().getInt(amplifierPath, defaultAmplifier));
+        player.addPotionEffect(new PotionEffect(type, duration, amplifier,
+                true, true, true));
+    }
+
+    private void multiplyOreDrops(BlockBreakEvent event, Player player,
+                                  ItemStack tool, Location location, int multiplier) {
+        event.setDropItems(false);
+        World world = location.getWorld();
+        if (world == null) {
             return;
         }
-        roll -= ordinary;
-        if (roll < gas) {
-            triggerGas(player, blockLocation);
+
+        Location dropLocation = location.clone().add(0.5, 0.5, 0.5);
+        for (ItemStack drop : event.getBlock().getDrops(tool, player)) {
+            int remaining = drop.getAmount() * multiplier;
+            int maxStack = Math.max(1, drop.getMaxStackSize());
+            while (remaining > 0) {
+                int amount = Math.min(maxStack, remaining);
+                ItemStack stack = drop.clone();
+                stack.setAmount(amount);
+                world.dropItemNaturally(dropLocation, stack);
+                remaining -= amount;
+            }
+        }
+        world.playSound(dropLocation, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
+        world.spawnParticle(Particle.HAPPY_VILLAGER, dropLocation, 12, 0.25, 0.3, 0.25, 0.04);
+    }
+
+    private void triggerCreeperExplosion(Location location) {
+        World world = location.getWorld();
+        if (world == null) {
             return;
         }
-        roll -= gas;
-        if (roll < micro) {
-            triggerMicroExplosion(player, blockLocation);
+        Location center = location.clone().add(0.5, 0.5, 0.5);
+        world.playSound(center, Sound.ENTITY_CREEPER_PRIMED, 1.0f, 0.9f);
+        long delay = Math.max(1L,
+                manager.getConfig().getLong("instability.explosion-delay-ticks", 30L));
+        float power = (float) Math.max(0.1,
+                manager.getConfig().getDouble("instability.explosion-power", 3.0));
+        org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
+                // По эффекту как у крипера, но без разрушения блоков и поджога.
+                world.createExplosion(center, power, false, false);
+            }
+        }, delay);
+    }
+
+    private void spawnSilverfish(Player player, Location location) {
+        World world = location.getWorld();
+        if (world == null) {
             return;
         }
-        triggerJackpot(player, event, blockLocation, tool);
+        Location spawn = location.clone().add(0.5, 0.1, 0.5);
+        Silverfish silverfish = world.spawn(spawn, Silverfish.class);
+        silverfish.setCustomName(org.bukkit.ChatColor.translateAlternateColorCodes('&',
+                manager.getConfig().getString("instability.silverfish-name",
+                        "&8Чешуйница разлома")));
+        silverfish.setCustomNameVisible(true);
+        silverfish.setTarget(player);
     }
 
     private boolean hasSilkTouch(ItemStack tool) {
@@ -82,95 +167,12 @@ public final class RazlomOreListener implements Listener {
                 .anyMatch(enchantment -> enchantment.getKey().getKey().equalsIgnoreCase("silk_touch"));
     }
 
-    private void triggerGas(Player player, Location location) {
-        World world = location.getWorld();
-        if (world == null) {
-            return;
-        }
-        Location center = location.clone().add(0.5, 0.5, 0.5);
-        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, center,
-                65, 0.45, 0.65, 0.45, 0.025);
-        world.spawnParticle(Particle.SPORE_BLOSSOM_AIR, center,
-                35, 0.55, 0.55, 0.55, 0.02);
-        int duration = Math.max(1,
-                manager.getConfig().getInt("instability.gas-duration-seconds", 4)) * 20;
-        player.addPotionEffect(new PotionEffect(PotionEffectType.POISON,
-                duration, 0, true, true, true));
-        player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS,
-                duration, 0, true, true, true));
+    private enum OreOutcome {
+        POISON,
+        BLINDNESS,
+        TRIPLE_DROPS,
+        CREEPER_EXPLOSION,
+        SILVERFISH
     }
 
-    private void triggerMicroExplosion(Player player, Location location) {
-        World world = location.getWorld();
-        if (world == null) {
-            return;
-        }
-        Location center = location.clone().add(0.5, 0.5, 0.5);
-        world.playSound(center, Sound.ENTITY_CREEPER_PRIMED, 1.0f, 0.85f);
-        long delay = Math.max(1,
-                manager.getConfig().getLong("instability.micro-explosion-delay-ticks", 30L));
-        float power = (float) Math.max(0.1,
-                manager.getConfig().getDouble("instability.micro-explosion-power", 2.0));
-        org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
-                // Блоки не разрушаются, но взрыв наносит урон сущностям поблизости.
-                world.createExplosion(center, power, false, false);
-            }
-        }, delay);
-    }
-
-    private void triggerJackpot(Player player, BlockBreakEvent event,
-                                Location location, ItemStack tool) {
-        event.setDropItems(false);
-        int minimum = Math.max(2,
-                manager.getConfig().getInt("instability.jackpot-multiplier-min", 2));
-        int maximum = Math.max(minimum,
-                manager.getConfig().getInt("instability.jackpot-multiplier-max", 3));
-        int multiplier = ThreadLocalRandom.current().nextInt(minimum, maximum + 1);
-
-        List<ItemStack> baseDrops = new ArrayList<>(event.getBlock().getDrops(tool, player));
-        World world = location.getWorld();
-        if (world != null) {
-            Location dropLocation = location.clone().add(0.5, 0.5, 0.5);
-            for (ItemStack drop : baseDrops) {
-                int remaining = drop.getAmount() * multiplier;
-                int maxStack = Math.max(1, drop.getMaxStackSize());
-                while (remaining > 0) {
-                    int amount = Math.min(maxStack, remaining);
-                    ItemStack stack = drop.clone();
-                    stack.setAmount(amount);
-                    world.dropItemNaturally(dropLocation, stack);
-                    remaining -= amount;
-                }
-            }
-
-            // Необязательная дополнительная награда из независимой loot-таблицы разлома.
-            boolean hasConfiguredBonus = manager.getLootTable().getKeys().stream()
-                    .anyMatch(key -> manager.getLootTable().getChance(key) > 0.0);
-            if (manager.getConfig().getBoolean("loot.jackpot-bonus-enabled", true)
-                    && hasConfiguredBonus) {
-                for (ItemStack bonus : manager.getLootTable().rollAirdropLoot(1, 1)) {
-                    world.dropItemNaturally(dropLocation, bonus);
-                }
-            }
-
-            Firework firework = world.spawn(dropLocation, Firework.class);
-            FireworkMeta meta = firework.getFireworkMeta();
-            meta.setPower(0);
-            meta.addEffect(FireworkEffect.builder()
-                    .with(FireworkEffect.Type.BALL_LARGE)
-                    .withColor(Color.AQUA, Color.LIME, Color.WHITE)
-                    .withFade(Color.YELLOW)
-                    .trail(true)
-                    .flicker(true)
-                    .build());
-            firework.setFireworkMeta(meta);
-            world.playSound(dropLocation, Sound.ENTITY_PLAYER_LEVELUP, 1.4f, 1.1f);
-            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (firework.isValid()) {
-                    firework.detonate();
-                }
-            }, 1L);
-        }
-    }
 }
