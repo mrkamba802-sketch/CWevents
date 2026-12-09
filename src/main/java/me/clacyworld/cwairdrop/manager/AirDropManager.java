@@ -56,10 +56,10 @@ public final class AirDropManager {
     private BukkitTask automaticTask;
     private AirDropSession active;
 
-    public AirDropManager(JavaPlugin plugin, WorldGuardHook worldGuard) {
+    public AirDropManager(JavaPlugin plugin, WorldGuardHook worldGuard, LootTable lootTable) {
         this.plugin = plugin;
         this.worldGuard = worldGuard;
-        this.lootTable = new LootTable(plugin);
+        this.lootTable = lootTable;
 
         this.tickerTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         scheduleAutomaticStarts();
@@ -143,13 +143,9 @@ public final class AirDropManager {
     }
 
     private Location findSafeLocation() {
-        String configuredWorld = plugin.getConfig().getString("spawn.world", "world");
-        World world = configuredWorld == null || configuredWorld.isBlank()
-                ? null : Bukkit.getWorld(configuredWorld);
-        if (world == null && !Bukkit.getWorlds().isEmpty()) {
-            world = Bukkit.getWorlds().get(0);
-        }
+        World world = Bukkit.getWorld("world");
         if (world == null) {
+            plugin.getLogger().severe("Мир 'world' не загружен. Аирдроп не будет запущен.");
             return null;
         }
 
@@ -157,41 +153,10 @@ public final class AirDropManager {
         double centerX = plugin.getConfig().getDouble("spawn.center-x", worldSpawn.getX());
         double centerZ = plugin.getConfig().getDouble("spawn.center-z", worldSpawn.getZ());
         double radius = Math.max(1.0, plugin.getConfig().getDouble("spawn.search-radius", 5000.0));
-        int attempts = Math.max(1, plugin.getConfig().getInt("spawn.max-attempts", 120));
-
-        for (int attempt = 0; attempt < attempts; attempt++) {
-            double angle = random.nextDouble() * Math.PI * 2.0;
-            double distance = Math.sqrt(random.nextDouble()) * radius;
-            int x = (int) Math.floor(centerX + Math.cos(angle) * distance);
-            int z = (int) Math.floor(centerZ + Math.sin(angle) * distance);
-
-            int highestY = world.getHighestBlockYAt(x, z);
-            if (highestY <= world.getMinHeight() || highestY + 2 >= world.getMaxHeight()) {
-                continue;
-            }
-
-            Block ground = world.getBlockAt(x, highestY, z);
-            Block feet = world.getBlockAt(x, highestY + 1, z);
-            Block head = world.getBlockAt(x, highestY + 2, z);
-            Material groundType = ground.getType();
-
-            if (!groundType.isSolid() || isUnsafeGround(groundType)) {
-                continue;
-            }
-            if (!feet.getType().isAir() || !head.getType().isAir()) {
-                continue;
-            }
-
-            Location candidate = new Location(world, x + 0.5, highestY + 1.0, z + 0.5);
-            if (!world.getWorldBorder().isInside(candidate)) {
-                continue;
-            }
-            if (worldGuard.isProtected(candidate) || worldGuard.isProtected(ground.getLocation())) {
-                continue;
-            }
-            return candidate;
-        }
-        return null;
+        int attempts = Math.max(100, plugin.getConfig().getInt("spawn.max-attempts", 1200));
+        return me.clacyworld.cwairdrop.util.WorldEventLocationFinder.findSurface(
+                world, worldGuard, centerX, centerZ, radius, attempts
+        );
     }
 
     private boolean isUnsafeGround(Material material) {
@@ -415,7 +380,9 @@ public final class AirDropManager {
     }
 
     private void spawnGuards(AirDropSession session) {
-        for (int index = 0; index < 3; index++) {
+        int remaining = Math.max(0, 6 - session.guardsSpawned);
+        int amount = Math.min(3, remaining);
+        for (int index = 0; index < amount; index++) {
             double angle = (Math.PI * 2.0 * index / 3.0) + random.nextDouble() * 0.35;
             double radius = 3.0 + random.nextDouble() * 2.0;
             int x = session.landing.getBlockX() + (int) Math.round(Math.cos(angle) * radius);
@@ -448,6 +415,7 @@ public final class AirDropManager {
                 equipment.setDropChance(EquipmentSlot.FEET, 0.0f);
             }
             session.guards.add(zombie);
+            session.guardsSpawned++;
         }
     }
 
@@ -899,6 +867,7 @@ public final class AirDropManager {
         private final int captureDuration;
         private final Material crateMaterial;
         private final List<Zombie> guards = new ArrayList<>();
+        private int guardsSpawned;
 
         private Phase phase = Phase.DESCENT;
         private ArmorStand hologramTitle;
