@@ -119,6 +119,9 @@ public final class RazlomManager {
         RiftStartSearch search = new RiftStartSearch(world, spawn.getX(), spawn.getZ(),
                 radius, Math.max(100, configuredAttempts / 4), 20,
                 length, width, minimumY);
+        search.locationSearch = WorldEventLocationFinder.createSearch(
+                world, worldGuard, spawn.getX(), spawn.getZ(),
+                radius, search.attemptsPerCandidate);
         starting = true;
         pendingStart = search;
         startSearchTask = Bukkit.getScheduler().runTaskTimer(plugin,
@@ -155,7 +158,7 @@ public final class RazlomManager {
             return;
         }
 
-        search.validator.advance(worldGuard, 64);
+        search.validator.advance(worldGuard, search.world, 64);
         if (!search.validator.isFinished()) {
             return;
         }
@@ -963,6 +966,112 @@ public final class RazlomManager {
     private void cancel(BukkitTask task) {
         if (task != null) {
             task.cancel();
+        }
+    }
+
+    private static final class RiftStartSearch {
+        private final World world;
+        private final double centerX;
+        private final double centerZ;
+        private final double radius;
+        private final int attemptsPerCandidate;
+        private final int maximumCandidates;
+        private final int length;
+        private final int width;
+        private final int minimumY;
+        private int candidatesTried;
+        private WorldEventLocationFinder.Search locationSearch;
+        private Location candidate;
+        private List<Double> headings;
+        private RiftFootprintValidator validator;
+
+        private RiftStartSearch(World world, double centerX, double centerZ,
+                                double radius, int attemptsPerCandidate,
+                                int maximumCandidates, int length, int width, int minimumY) {
+            this.world = world;
+            this.centerX = centerX;
+            this.centerZ = centerZ;
+            this.radius = radius;
+            this.attemptsPerCandidate = attemptsPerCandidate;
+            this.maximumCandidates = maximumCandidates;
+            this.length = length;
+            this.width = width;
+            this.minimumY = minimumY;
+        }
+    }
+
+    /**
+     * Предварительно подготавливает точки проверки, а сами обращения к WorldGuard
+     * выполняет ограниченным пакетом. Так проверка длинной полосы не занимает целый тик.
+     */
+    private static final class RiftFootprintValidator {
+        private final List<BlockPos> checks = new ArrayList<>();
+        private int index;
+        private boolean valid = true;
+        private boolean finished;
+
+        private RiftFootprintValidator(World world, Location center,
+                                       List<Double> headings, int width, int minimumY) {
+            double centerX = center.getX();
+            double centerZ = center.getZ();
+            for (int step = 0; step < headings.size(); step++) {
+                double angle = headings.get(step);
+                int x = (int) Math.round(centerX + Math.cos(angle) * step);
+                int z = (int) Math.round(centerZ + Math.sin(angle) * step);
+                int surfaceY = world.getHighestBlockYAt(x, z);
+                if (surfaceY <= minimumY
+                        || world.getBiome(x, surfaceY, z).name().contains("OCEAN")) {
+                    valid = false;
+                    finished = true;
+                    return;
+                }
+
+                for (int lane = 0; lane < width; lane++) {
+                    double offset = lane - (width - 1) / 2.0;
+                    int blockX = x + (int) Math.round(-Math.sin(angle) * offset);
+                    int blockZ = z + (int) Math.round(Math.cos(angle) * offset);
+                    Location surface = new Location(world, blockX + 0.5,
+                            surfaceY + 1.0, blockZ + 0.5);
+                    if (!world.getWorldBorder().isInside(surface)
+                            || world.getBiome(blockX, surfaceY, blockZ).name().contains("OCEAN")) {
+                        valid = false;
+                        finished = true;
+                        return;
+                    }
+
+                    for (int checkY = minimumY; checkY <= surfaceY; checkY += 8) {
+                        checks.add(new BlockPos(blockX, checkY, blockZ));
+                    }
+                    checks.add(new BlockPos(blockX, surfaceY, blockZ));
+                }
+            }
+            finished = checks.isEmpty();
+        }
+
+        private void advance(WorldGuardHook worldGuard, World world, int checksPerTick) {
+            if (finished) {
+                return;
+            }
+            int end = Math.min(checks.size(), index + Math.max(1, checksPerTick));
+            while (index < end) {
+                BlockPos pos = checks.get(index++);
+                if (worldGuard.isProtected(new Location(world, pos.x(), pos.y(), pos.z()))) {
+                    valid = false;
+                    finished = true;
+                    return;
+                }
+            }
+            if (index >= checks.size()) {
+                finished = true;
+            }
+        }
+
+        private boolean isFinished() {
+            return finished;
+        }
+
+        private boolean isValid() {
+            return valid;
         }
     }
 
