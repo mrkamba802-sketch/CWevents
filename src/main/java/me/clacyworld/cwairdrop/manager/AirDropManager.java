@@ -1,7 +1,9 @@
 package me.clacyworld.cwairdrop.manager;
 
+import me.clacyworld.cwairdrop.CWAirDropPlugin;
 import me.clacyworld.cwairdrop.loot.LootTable;
 import me.clacyworld.cwairdrop.util.Text;
+import me.clacyworld.cwairdrop.util.WorldEventLocationFinder;
 import me.clacyworld.cwairdrop.util.WorldGuardHook;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -40,7 +42,6 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
-import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -58,7 +59,7 @@ public final class AirDropManager {
     public static final String BYPASS_PERMISSION = "epicairdrop.bypass";
     public static final String ADMIN_PERMISSION = "cwairdrop.admin";
 
-    private final JavaPlugin plugin;
+    private final CWAirDropPlugin plugin;
     private final WorldGuardHook worldGuard;
     private final LootTable lootTable;
     private final FileConfiguration config;
@@ -69,9 +70,11 @@ public final class AirDropManager {
 
     private BukkitTask tickerTask;
     private BukkitTask automaticTask;
+    private BukkitTask locationSearchTask;
+    private boolean starting;
     private AirDropSession active;
 
-    public AirDropManager(JavaPlugin plugin, WorldGuardHook worldGuard,
+    public AirDropManager(CWAirDropPlugin plugin, WorldGuardHook worldGuard,
                           LootTable lootTable, FileConfiguration config, String eventId) {
         this.plugin = plugin;
         this.worldGuard = worldGuard;
@@ -104,19 +107,66 @@ public final class AirDropManager {
     }
 
     private boolean startEvent(boolean automatic) {
-        if (active != null) {
+        if (active != null || starting) {
             if (!automatic) {
                 broadcastSimple("messages.already-running");
             }
             return false;
         }
+        if (plugin.isAirdropRestTime()) {
+            if (!automatic) {
+                broadcastSimple("messages.rest-hours");
+            }
+            return false;
+        }
 
-        Location landing = findSafeLocation();
-        if (landing == null) {
+        World world = Bukkit.getWorld("world");
+        if (world == null) {
+            plugin.getLogger().severe("Мир 'world' не загружен. Аирдроп не будет запущен.");
             broadcastSimple("messages.start-failed");
             return false;
         }
 
+        Location worldSpawn = world.getSpawnLocation();
+        double centerX = config.getDouble("spawn.center-x", worldSpawn.getX());
+        double centerZ = config.getDouble("spawn.center-z", worldSpawn.getZ());
+        double radius = Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0));
+        int attempts = Math.max(100, config.getInt("spawn.max-attempts", 1200));
+        WorldEventLocationFinder.Search search = WorldEventLocationFinder.createSearch(
+                world, worldGuard, centerX, centerZ, radius, attempts);
+
+        starting = true;
+        locationSearchTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            // Если поиск пересёк границу ночного окна, не начинаем новый аирдроп.
+            if (plugin.isAirdropRestTime()) {
+                locationSearchTask.cancel();
+                locationSearchTask = null;
+                starting = false;
+                if (!automatic) {
+                    broadcastSimple("messages.rest-hours");
+                }
+                return;
+            }
+
+            Location landing = search.next(6);
+            if (landing != null) {
+                locationSearchTask.cancel();
+                locationSearchTask = null;
+                starting = false;
+                completeStart(landing, automatic);
+                return;
+            }
+            if (search.isFinished()) {
+                locationSearchTask.cancel();
+                locationSearchTask = null;
+                starting = false;
+                broadcastSimple("messages.start-failed");
+            }
+        }, 1L, 1L);
+        return true;
+    }
+
+    private void completeStart(Location landing, boolean automatic) {
         Block barrelBlock = landing.getBlock();
         BlockState originalState = barrelBlock.getState();
         org.bukkit.Chunk chunk = landing.getChunk();
@@ -156,24 +206,6 @@ public final class AirDropManager {
         plugin.getLogger().info((automatic ? "Автоматический" : "Ручной")
                 + " аирдроп начат в " + landing.getWorld().getName()
                 + " " + landing.getBlockX() + " " + landing.getBlockY() + " " + landing.getBlockZ());
-        return true;
-    }
-
-    private Location findSafeLocation() {
-        World world = Bukkit.getWorld("world");
-        if (world == null) {
-            plugin.getLogger().severe("Мир 'world' не загружен. Аирдроп не будет запущен.");
-            return null;
-        }
-
-        Location worldSpawn = world.getSpawnLocation();
-        double centerX = config.getDouble("spawn.center-x", worldSpawn.getX());
-        double centerZ = config.getDouble("spawn.center-z", worldSpawn.getZ());
-        double radius = Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0));
-        int attempts = Math.max(100, config.getInt("spawn.max-attempts", 1200));
-        return me.clacyworld.cwairdrop.util.WorldEventLocationFinder.findSurface(
-                world, worldGuard, centerX, centerZ, radius, attempts
-        );
     }
 
     private boolean isUnsafeGround(Material material) {
@@ -243,10 +275,12 @@ public final class AirDropManager {
 
         Location current = session.landing.clone().add(0.0, y - session.landing.getY(), 0.0);
         session.crateStand.teleport(current);
-        session.world().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE,
-                current, 2, 0.16, 0.18, 0.16, 0.005);
-        session.world().spawnParticle(Particle.FLAME,
-                current, 1, 0.12, 0.12, 0.12, 0.01);
+        if (session.descentTicks % 5 == 0) {
+            session.world().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE,
+                    current, 2, 0.16, 0.18, 0.16, 0.005);
+            session.world().spawnParticle(Particle.FLAME,
+                    current, 1, 0.12, 0.12, 0.12, 0.01);
+        }
 
         if (session.descentTicks >= durationTicks) {
             landCrate(session);
@@ -371,6 +405,10 @@ public final class AirDropManager {
     }
 
     private void runMiniEvent(AirDropSession session) {
+        // Во время ночного окна активный груз не запускает новые мини-ивенты.
+        if (plugin.isAirdropRestTime()) {
+            return;
+        }
         // Первые два мини-события — гарантированные волны защитников.
         // После появления двух пар все оставшиеся мини-события становятся молниями.
         if (session.guardWavesSpawned < 2) {
@@ -862,7 +900,7 @@ public final class AirDropManager {
     }
 
     public boolean hasActiveEvent() {
-        return active != null;
+        return active != null || starting;
     }
 
     public LootTable getLootTable() {
@@ -898,6 +936,11 @@ public final class AirDropManager {
     }
 
     public void shutdown() {
+        if (locationSearchTask != null) {
+            locationSearchTask.cancel();
+            locationSearchTask = null;
+        }
+        starting = false;
         if (tickerTask != null) {
             tickerTask.cancel();
         }
