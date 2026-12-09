@@ -86,7 +86,8 @@ public final class RazlomManager {
         if (!config.getBoolean("enabled", true)) {
             if (!automatic) {
                 Bukkit.broadcast(Text.component(config.getString("messages.prefix", "")
-                        + "&cИвент «Тектонический разлом» отключён в razlom.yml."));
+                        + config.getString("messages.disabled",
+                        "&cИвент «Тектонический разлом» отключён в razlom.yml.")));
             }
             return false;
         }
