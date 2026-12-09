@@ -223,6 +223,11 @@ public final class RazlomManager {
         double shakeChance = Math.max(0.0, Math.min(1.0,
                 config.getDouble("precursor.random-camera-shake-chance", 0.35)));
 
+        boolean applyNausea = elapsedSeconds - session.lastNauseaPulse >= nauseaInterval;
+        if (applyNausea) {
+            session.lastNauseaPulse = elapsedSeconds;
+        }
+
         for (Player player : session.center.getWorld().getPlayers()) {
             if (player.getLocation().distanceSquared(session.center) > radiusSquared) {
                 continue;
@@ -233,11 +238,10 @@ public final class RazlomManager {
             player.playSound(player.getLocation(), Sound.BLOCK_GRAVEL_BREAK,
                     (float) config.getDouble("precursor.gravel-sound-volume", 0.9), 0.85f);
 
-            if (elapsedSeconds - session.lastNauseaPulse >= nauseaInterval) {
+            if (applyNausea) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.NAUSEA, nauseaDuration, 0, true, false, true
                 ));
-                session.lastNauseaPulse = elapsedSeconds;
             }
             if (random.nextDouble() < shakeChance) {
                 Vector velocity = player.getVelocity();
