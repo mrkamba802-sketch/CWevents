@@ -1,0 +1,101 @@
+# CW-AirDrop — мировой ивент «Тектонический разлом».
+# Этот файл создаётся отдельно от config.yml и содержит настройки самого разлома.
+
+enabled: true
+
+auto:
+  enabled: true
+  interval-hours: 12
+  start-delay-seconds: 43200
+
+spawn:
+  world: "world"
+  search-radius: 5000
+  max-attempts: 1600
+
+precursor:
+  warning-seconds: 120
+  pulse-interval-seconds: 15
+  effect-radius: 150.0
+  nausea-interval-seconds: 40
+  nausea-duration-seconds: 3
+  upward-velocity: 0.18
+  random-camera-shake-chance: 0.35
+  warden-sound-volume: 0.8
+  gravel-sound-volume: 0.9
+
+rift:
+  length: 45
+  width-min: 3
+  width-max: 5
+  minimum-y: -50
+  blocks-per-tick: 400
+  ore-wall-chance: 25.0
+  ancient-debris-chance: 2.0
+  ore-materials:
+    - DEEPSLATE_DIAMOND_ORE
+    - DEEPSLATE_EMERALD_ORE
+    - DEEPSLATE_GOLD_ORE
+    - GILDED_BLACKSTONE
+
+quarantine:
+  radius: 125.0
+  bypass-permission: "cwairdrop.bypass"
+  chat-message: "&fВ зоне разлома &a(%radius% блоков) &cзапрещены команды, блоки, трезубцы, элитры и фейерверки!"
+  actionbar-message: "&cРазлом: команды, строительство, трезубцы, элитры и фейерверки запрещены."
+
+instability:
+  ordinary-chance: 65.0
+  gas-chance: 15.0
+  micro-explosion-chance: 10.0
+  jackpot-chance: 10.0
+  gas-duration-seconds: 4
+  micro-explosion-delay-ticks: 30
+  micro-explosion-power: 2.0
+  jackpot-multiplier-min: 2
+  jackpot-multiplier-max: 3
+
+collapse:
+  warning-seconds: 60
+  duration-seconds: 15
+  warning-message: "&cРазлом начинает схлопываться! Выбирайтесь на поверхность!"
+
+bossbar:
+  title: "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%"
+  warning-title: "&c&lРАЗЛОМ СХЛОПЫВАЕТСЯ &8| &fX: %x% Z: %z% &8| &e%time%"
+
+messages:
+  prefix: "&8[&4Разлом&8] "
+  start: "&cОбнаружена тектоническая активность! Эпицентр: &e%x%, %y%, %z%&c. Разлом откроется через &e%seconds% сек."
+  start-failed: "&cНе удалось найти безопасную точку в мире world вне регионов. Повторите запуск позже."
+  already-running: "&cТектонический разлом уже запущен."
+  opened: "&4&lТЕКТОНИЧЕСКИЙ РАЗЛОМ ОТКРЫТ! &cЗона карантина активирована."
+  finished: "&aТектонический разлом полностью схлопнулся. Зона карантина снята."
+  tp-success: "&aВы телепортированы к эпицентру разлома."
+  no-event: "&cСейчас нет активного разлома."
+  quarantine-chat: "&fВ зоне разлома &a(%radius% блоков) &cзапрещены команды, блоки, трезубцы, элитры и фейерверки!"
+
+# Таблица лута независима от config.yml. Доступна через
+# /cwairdrop create loot <chance> razlom и /cwairdrop loot menu razlom.
+loot:
+  default-chance: 1.0
+  jackpot-bonus-enabled: false
+  gui:
+    title: "&8Лут: Тектонический разлом"
+    chance-step: 1.0
+    previous-button-name: "&eПредыдущая страница"
+    previous-button-lore: "&7Перейти назад"
+    close-button-name: "&cЗакрыть меню"
+    close-button-lore: "&7Закрыть инвентарь"
+    add-button-name: "&aДобавить предмет из руки"
+    add-button-lore:
+      - "&7Возьмите предмет в основную руку."
+      - "&7Нажмите сюда, чтобы добавить его."
+      - "&7Шанс по умолчанию: &f%chance%%"
+    next-button-name: "&eСледующая страница"
+    next-button-lore: "&7Перейти вперёд"
+    entry-chance-lore: "&eШанс появления: &f%chance%%"
+    entry-increase-lore: "&aПКМ &7— увеличить шанс"
+    entry-decrease-lore: "&cЛКМ &7— уменьшить шанс"
+    entry-remove-lore: "&6Колесо мыши / Shift+ЛКМ &7— удалить"
+  items: {}
