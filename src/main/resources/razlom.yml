@@ -1,7 +1,8 @@
 # CW-AirDrop — мировой ивент «Тектонический разлом».
-# Этот файл создаётся отдельно от config.yml и содержит настройки самого разлома.
+# Этот файл содержит настройки разлома и его независимую таблицу лута.
 
 enabled: true
+lifetime-seconds: 3600
 
 auto:
   enabled: true
@@ -96,7 +97,7 @@ messages:
 
 
 # Таблица лута независима от config.yml. Доступна через
-# /cwairdrop create loot <chance> razlom и /cwairdrop loot menu razlom.
+# /cwairdrop create <chance> razlom и /cwairdrop loot menu razlom.
 loot:
   default-chance: 1.0
   jackpot-bonus-enabled: true
