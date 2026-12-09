@@ -565,7 +565,7 @@ public final class RazlomManager {
 
     public boolean isInsideQuarantine(Location location) {
         if (active == null || location == null || location.getWorld() == null
-                || active.phase == Phase.WARNING || active.phase == Phase.GENERATING
+                || active.phase == Phase.WARNING
                 || !Objects.equals(location.getWorld(), active.center.getWorld())) {
             return false;
         }
@@ -586,7 +586,7 @@ public final class RazlomManager {
     }
 
     public boolean hasQuarantineActive() {
-        return active != null && active.phase != Phase.WARNING && active.phase != Phase.GENERATING;
+        return active != null && active.phase != Phase.WARNING;
     }
 
     public Location getCenter() {
