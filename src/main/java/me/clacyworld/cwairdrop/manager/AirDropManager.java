@@ -317,6 +317,13 @@ public final class AirDropManager {
         }
     }
 
+    private boolean hasCapturePlayers(AirDropSession session) {
+        double radius = Math.max(1.0,
+                config.getDouble("protection.capture-player-radius", 10.0));
+        return getPlayersInRadius(session.landing, radius, true).stream()
+                .anyMatch(player -> player.getGameMode() == GameMode.SURVIVAL);
+    }
+
     private void updateHologram(AirDropSession session) {
         if (session.hologramTimer == null || !session.hologramTimer.isValid()) {
             return;
@@ -661,7 +668,9 @@ public final class AirDropManager {
 
         String status = switch (session.phase) {
             case DESCENT -> config.getString("bossbar.status.descent", "Падение груза");
-            case CAPTURE -> config.getString("bossbar.status.capture", "Захват");
+            case CAPTURE -> hasCapturePlayers(session)
+                    ? config.getString("bossbar.status.capture", "Захват")
+                    : config.getString("bossbar.status.waiting", "Ожидание игроков");
             case LOOT -> config.getString("bossbar.status.loot", "Фонтан лута");
             case SELF_DESTRUCT -> config.getString("bossbar.status.self-destruct",
                     "Самоуничтожение: " + session.selfDestructRemaining + " сек.");
@@ -750,7 +759,9 @@ public final class AirDropManager {
         }
         return switch (active.phase) {
             case DESCENT -> config.getString("bossbar.status.descent", "Падение груза");
-            case CAPTURE -> config.getString("bossbar.status.capture", "Захват");
+            case CAPTURE -> hasCapturePlayers(active)
+                    ? config.getString("bossbar.status.capture", "Захват")
+                    : config.getString("bossbar.status.waiting", "Ожидание игроков");
             case LOOT -> config.getString("bossbar.status.loot", "Фонтан лута");
             case SELF_DESTRUCT -> config.getString("bossbar.status.self-destruct", "Самоуничтожение");
             case ASCENDING -> config.getString("bossbar.status.ascending", "Вознесение");
