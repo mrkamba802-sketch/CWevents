@@ -70,6 +70,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 getConfig().set("auto.start-delay-seconds", 3600L);
             }
 
+            getConfig().options().copyDefaults(true);
             getConfig().set("config-version", 2);
             saveConfig();
             getLogger().info("Конфигурация CW-AirDrop обновлена до версии 2.");
