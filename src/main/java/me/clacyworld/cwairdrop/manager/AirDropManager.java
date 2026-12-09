@@ -14,6 +14,11 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
@@ -24,6 +29,10 @@ import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Skeleton;
+import org.bukkit.entity.Drowned;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.TextDisplay;
@@ -54,6 +63,7 @@ public final class AirDropManager {
     private final LootTable lootTable;
     private final FileConfiguration config;
     private final String eventId;
+    private final NamespacedKey guardDamageKey;
     private final Random random = new Random();
     private final BossBar bossBar = Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SEGMENTED_10);
 
@@ -68,6 +78,7 @@ public final class AirDropManager {
         this.lootTable = lootTable;
         this.config = config;
         this.eventId = eventId;
+        this.guardDamageKey = new NamespacedKey(plugin, "airdrop_guard_damage");
 
         this.tickerTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
@@ -360,7 +371,8 @@ public final class AirDropManager {
     }
 
     private void runMiniEvent(AirDropSession session) {
-        if (random.nextBoolean()) {
+        // За один аирдроп запускается максимум две волны защитников.
+        if (session.guardWavesSpawned >= 2 || random.nextBoolean()) {
             runLightningMiniEvent(session);
         } else {
             spawnGuards(session);
@@ -394,43 +406,156 @@ public final class AirDropManager {
     }
 
     private void spawnGuards(AirDropSession session) {
-        int remaining = Math.max(0, 6 - session.guardsSpawned);
-        int amount = Math.min(3, remaining);
-        for (int index = 0; index < amount; index++) {
-            double angle = (Math.PI * 2.0 * index / 3.0) + random.nextDouble() * 0.35;
-            double radius = 3.0 + random.nextDouble() * 2.0;
+        if (session.guardWavesSpawned >= 2) {
+            return;
+        }
+
+        double health;
+        double damage;
+        switch (eventId) {
+            case "airdrop2" -> {
+                health = 40.0;
+                damage = 9.0;
+            }
+            case "airdrop3" -> {
+                health = 50.0;
+                damage = 12.0;
+            }
+            default -> {
+                health = 30.0;
+                damage = 6.0;
+            }
+        }
+
+        int spawnedThisWave = 0;
+        for (int index = 0; index < 2; index++) {
+            Location spawn = findGuardSpawn(session, index);
+            if (spawn == null) {
+                plugin.getLogger().warning("Не удалось найти безопасное место для защитника аирдропа.");
+                continue;
+            }
+
+            LivingEntity guard;
+            if ("airdrop2".equals(eventId)) {
+                Skeleton skeleton = session.world().spawn(spawn, Skeleton.class);
+                equipGuard(skeleton,
+                        Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE,
+                        Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS,
+                        Material.DIAMOND_SWORD, null,
+                        Enchantment.PROTECTION, Enchantment.SHARPNESS);
+                guard = skeleton;
+            } else if ("airdrop3".equals(eventId)) {
+                Drowned drowned = session.world().spawn(spawn, Drowned.class);
+                // Оба держат трезубцы. Первый появляется дальше и начинает с бросков,
+                // второй появляется вплотную и вступает в ближний бой.
+                equipGuard(drowned,
+                        Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE,
+                        Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS,
+                        Material.TRIDENT, null, null, null);
+                guard = drowned;
+            } else {
+                Zombie zombie = session.world().spawn(spawn, Zombie.class);
+                equipGuard(zombie,
+                        Material.IRON_HELMET, Material.IRON_CHESTPLATE,
+                        Material.IRON_LEGGINGS, Material.IRON_BOOTS,
+                        Material.IRON_SWORD, null, null, null);
+                guard = zombie;
+            }
+
+            String guardName = config.getString(
+                    "mini-events.guard-name", "&cОхранник груза");
+            guard.setCustomName(Text.legacy(guardName));
+            guard.setCustomNameVisible(true);
+            guard.setRemoveWhenFarAway(false);
+            guard.setPersistent(true);
+            if (guard instanceof Mob mob) {
+                mob.setCanPickupItems(false);
+            }
+
+            configureGuardStats(guard, health, damage);
+            session.guards.add(guard);
+            spawnedThisWave++;
+        }
+
+        if (spawnedThisWave > 0) {
+            session.guardWavesSpawned++;
+        }
+    }
+
+    private Location findGuardSpawn(AirDropSession session, int guardIndex) {
+        for (int attempt = 0; attempt < 30; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double radius;
+            if ("airdrop3".equals(eventId)) {
+                // Первый утопленник начинает на дистанции для броска,
+                // второй появляется рядом с ящиком для ближнего боя.
+                radius = guardIndex == 0
+                        ? 7.0 + random.nextDouble() * 2.0
+                        : 2.2 + random.nextDouble() * 0.8;
+            } else {
+                radius = 3.0 + random.nextDouble() * 2.0;
+            }
+
             int x = session.landing.getBlockX() + (int) Math.round(Math.cos(angle) * radius);
             int z = session.landing.getBlockZ() + (int) Math.round(Math.sin(angle) * radius);
             int y = session.world().getHighestBlockYAt(x, z) + 1;
             Location spawn = new Location(session.world(), x + 0.5, y, z + 0.5);
-
-            if (!spawn.getBlock().isPassable() || worldGuard.isProtected(spawn)) {
-                continue;
+            if (spawn.getBlock().isPassable()
+                    && spawn.clone().add(0.0, 1.0, 0.0).getBlock().isPassable()
+                    && !worldGuard.isProtected(spawn)) {
+                return spawn;
             }
-
-            Zombie zombie = session.world().spawn(spawn, Zombie.class);
-            String guardName = config.getString(
-                    "mini-events.guard-name", "&cОхранник груза");
-            zombie.setCustomName(Text.legacy(guardName));
-            zombie.setCustomNameVisible(true);
-            zombie.setCanPickupItems(false);
-            zombie.setRemoveWhenFarAway(false);
-            zombie.setPersistent(true);
-
-            EntityEquipment equipment = zombie.getEquipment();
-            if (equipment != null) {
-                equipment.setHelmet(new ItemStack(Material.IRON_HELMET));
-                equipment.setChestplate(new ItemStack(Material.IRON_CHESTPLATE));
-                equipment.setLeggings(new ItemStack(Material.IRON_LEGGINGS));
-                equipment.setBoots(new ItemStack(Material.IRON_BOOTS));
-                equipment.setDropChance(EquipmentSlot.HEAD, 0.0f);
-                equipment.setDropChance(EquipmentSlot.CHEST, 0.0f);
-                equipment.setDropChance(EquipmentSlot.LEGS, 0.0f);
-                equipment.setDropChance(EquipmentSlot.FEET, 0.0f);
-            }
-            session.guards.add(zombie);
-            session.guardsSpawned++;
         }
+        return null;
+    }
+
+    private void equipGuard(LivingEntity guard,
+                            Material helmet, Material chestplate,
+                            Material leggings, Material boots,
+                            Material mainHand, Material offHand,
+                            Enchantment armorEnchantment, Enchantment weaponEnchantment) {
+        EntityEquipment equipment = guard.getEquipment();
+        if (equipment == null) {
+            return;
+        }
+
+        equipment.setHelmet(createGuardItem(helmet, armorEnchantment));
+        equipment.setChestplate(createGuardItem(chestplate, armorEnchantment));
+        equipment.setLeggings(createGuardItem(leggings, armorEnchantment));
+        equipment.setBoots(createGuardItem(boots, armorEnchantment));
+        equipment.setItemInMainHand(createGuardItem(mainHand, weaponEnchantment));
+        equipment.setItemInOffHand(offHand == null
+                ? new ItemStack(Material.AIR) : new ItemStack(offHand));
+
+        equipment.setDropChance(EquipmentSlot.HEAD, 0.0f);
+        equipment.setDropChance(EquipmentSlot.CHEST, 0.0f);
+        equipment.setDropChance(EquipmentSlot.LEGS, 0.0f);
+        equipment.setDropChance(EquipmentSlot.FEET, 0.0f);
+        equipment.setDropChance(EquipmentSlot.HAND, 0.0f);
+        equipment.setDropChance(EquipmentSlot.OFF_HAND, 0.0f);
+    }
+
+    private ItemStack createGuardItem(Material material, Enchantment enchantment) {
+        ItemStack item = new ItemStack(material);
+        if (enchantment != null) {
+            item.addUnsafeEnchantment(enchantment, 1);
+        }
+        return item;
+    }
+
+    private void configureGuardStats(LivingEntity guard, double health, double damage) {
+        AttributeInstance maxHealth = guard.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(health);
+        }
+        guard.setHealth(health);
+
+        AttributeInstance attackDamage = guard.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (attackDamage != null) {
+            attackDamage.setBaseValue(damage);
+        }
+        guard.getPersistentDataContainer().set(
+                guardDamageKey, PersistentDataType.DOUBLE, damage);
     }
 
     private List<Player> getPlayersInRadius(Location center, double radius, boolean survivalOnly) {
@@ -802,7 +927,7 @@ public final class AirDropManager {
         removeEntity(session.hologramTitle);
         removeEntity(session.hologramTimer);
         removeEntity(session.movingBarrel);
-        for (Zombie guard : session.guards) {
+        for (LivingEntity guard : session.guards) {
             removeEntity(guard);
         }
 
@@ -892,8 +1017,8 @@ public final class AirDropManager {
         private final ArmorStand crateStand;
         private final int captureDuration;
         private final Material crateMaterial;
-        private final List<Zombie> guards = new ArrayList<>();
-        private int guardsSpawned;
+        private final List<LivingEntity> guards = new ArrayList<>();
+        private int guardWavesSpawned;
 
         private Phase phase = Phase.DESCENT;
         private TextDisplay hologramTitle;
