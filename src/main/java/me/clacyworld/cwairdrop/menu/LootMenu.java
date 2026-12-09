@@ -22,12 +22,16 @@ public final class LootMenu {
     public static final int ADD_SLOT = 49;
     public static final int NEXT_SLOT = 53;
 
-    private final JavaPlugin plugin;
     private final LootTable lootTable;
+    private final String eventId;
 
-    public LootMenu(JavaPlugin plugin, LootTable lootTable) {
-        this.plugin = plugin;
+    public LootMenu(LootTable lootTable, String eventId) {
         this.lootTable = lootTable;
+        this.eventId = eventId;
+    }
+
+    public String getEventId() {
+        return eventId;
     }
 
     public void open(Player player, int requestedPage) {
@@ -36,7 +40,7 @@ public final class LootMenu {
         int page = Math.max(0, Math.min(requestedPage, maxPage));
 
         String title = lootTable.getConfig().getString("loot.gui.title", "&8Настройка лута аирдропа");
-        LootMenuHolder holder = new LootMenuHolder(page);
+        LootMenuHolder holder = new LootMenuHolder(page, eventId);
         Inventory inventory = Bukkit.createInventory(holder, 54, Text.component(title));
         holder.setInventory(inventory);
 
