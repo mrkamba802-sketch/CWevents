@@ -11,7 +11,7 @@ softdepend:
 commands:
   cwairdrop:
     description: Управление событием CW-AirDrop.
-    usage: /cwairdrop [start|tp|status]
+    usage: /cwairdrop [start|tp|status|create loot <chance>|loot menu]
     aliases:
       - airdrop
 
