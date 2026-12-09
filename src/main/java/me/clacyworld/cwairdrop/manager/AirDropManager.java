@@ -847,7 +847,9 @@ public final class AirDropManager {
                 "messages.status-active",
                 "&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
         );
-        message = applyCoordinates(message, location).replace("%status%", getStatus());
+        message = applyCoordinates(message, location)
+                .replace("%status%", getStatus())
+                .replace("%event-name%", getDisplayName());
         sender.sendMessage(Text.component(config.getString("messages.prefix", "")
                 + message));
     }
