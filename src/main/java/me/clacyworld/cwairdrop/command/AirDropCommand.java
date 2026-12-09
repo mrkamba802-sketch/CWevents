@@ -111,23 +111,6 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
                     "&eИспользование: /cwairdrop create loot <шанс 0-100> <airdrop|razlom>");
             return;
         }
-        if (!(sender instanceof Player player)) {
-            sendConfigured(sender, "messages.player-only",
-                    "&cЭту команду может выполнить только игрок.");
-            return;
-        }
-
-        double chance;
-        try {
-            chance = Double.parseDouble(args[2].replace(',', '.'));
-        } catch (NumberFormatException exception) {
-            sendConfigured(sender, "messages.loot-invalid-chance", "&cУкажите число от 0 до 100.");
-            return;
-        }
-        if (!Double.isFinite(chance) || chance < 0.0 || chance > 100.0) {
-            sendConfigured(sender, "messages.loot-invalid-chance", "&cУкажите число от 0 до 100.");
-            return;
-        }
 
         String event = args.length >= 4 ? normalizeEvent(args[3]) : "airdrop";
         if (event == null) {
@@ -139,9 +122,30 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
             sendEventUsage(sender);
             return;
         }
+        if (!(sender instanceof Player player)) {
+            sendEventMessage(sender, table, "messages.player-only",
+                    "&cЭту команду может выполнить только игрок.");
+            return;
+        }
+
+        double chance;
+        try {
+            chance = Double.parseDouble(args[2].replace(',', '.'));
+        } catch (NumberFormatException exception) {
+            sendEventMessage(sender, table, "messages.loot-invalid-chance",
+                    "&cУкажите число от 0 до 100.");
+            return;
+        }
+        if (!Double.isFinite(chance) || chance < 0.0 || chance > 100.0) {
+            sendEventMessage(sender, table, "messages.loot-invalid-chance",
+                    "&cУкажите число от 0 до 100.");
+            return;
+        }
+
         String key = table.addFromItem(player.getInventory().getItemInMainHand(), chance);
         if (key == null) {
-            sendConfigured(sender, "messages.loot-hold-item", "&cВозьмите предмет в основную руку.");
+            sendEventMessage(sender, table, "messages.loot-hold-item",
+                    "&cВозьмите предмет в основную руку.");
             return;
         }
 
@@ -150,9 +154,8 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
         String message = table.getConfig().getString("messages.loot-added", fallback)
                 .replace("%item%", key)
                 .replace("%chance%", format(chance));
-        String prefix = table.getConfig().getString("messages.prefix",
-                plugin.getConfig().getString("messages.prefix", ""));
-        sender.sendMessage(Text.component(prefix + message));
+        sender.sendMessage(Text.component(table.getConfig().getString("messages.prefix",
+                plugin.getConfig().getString("messages.prefix", "")) + message));
     }
 
     private void handleLootMenu(CommandSender sender, String[] args) {
@@ -181,6 +184,14 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
             case "razlom", "rift", "разлом" -> "razlom";
             default -> null;
         };
+    }
+
+    private void sendEventMessage(CommandSender sender, LootTable table,
+                                   String path, String fallback) {
+        String prefix = table.getConfig().getString("messages.prefix",
+                plugin.getConfig().getString("messages.prefix", ""));
+        sender.sendMessage(Text.component(prefix + table.getConfig().getString(path,
+                plugin.getConfig().getString(path, fallback))));
     }
 
     private void sendConfigured(CommandSender sender, String path, String fallback) {
