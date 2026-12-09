@@ -135,7 +135,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
 
             // Старый config.yml содержал прежний диапазон 17–29 предметов.
             // При миграции обычный аирдроп получает новый диапазон 7–13.
-            if (id.equals("airdrop1")) {
+            if (id.equals("airdrop1") && config.getInt("config-version", 1) < 5) {
                 if (config.getLong("auto.interval-minutes", 60L) == 120L) {
                     config.set("auto.interval-minutes", 60L);
                 }
