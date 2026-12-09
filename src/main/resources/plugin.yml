@@ -1,5 +1,5 @@
 name: CW-AirDrop
-version: 2.1.0
+version: 2.2.0
 main: me.clacyworld.cwairdrop.CWAirDropPlugin
 api-version: '1.21.4'
 description: Multi-tier airdrop events and the tectonic rift for Paper servers.
