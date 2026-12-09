@@ -129,6 +129,11 @@ public final class LootTable {
         section.set("amount.min", copy.getAmount());
         section.set("amount.max", copy.getAmount());
 
+        // Сохраняем полный ItemStack с родным ItemMeta Bukkit.
+        // Это покрывает зелья, стрелы с эффектами, броню, trim,
+        // зачарования, атрибуты, книги и остальные данные предмета.
+        section.set("item-stack", copy.clone());
+
         ItemMeta meta = copy.getItemMeta();
         if (meta != null) {
             if (meta.hasDisplayName()) {
@@ -203,6 +208,25 @@ public final class LootTable {
         if (section == null) {
             return new ItemStack(Material.STONE);
         }
+        // Приоритет у полного сериализованного предмета: специальные метаданные
+        // не пересоздаются вручную и не теряются при выпадении лута.
+        ItemStack serialized = section.getItemStack("item-stack");
+        if (serialized != null && !serialized.getType().isAir()) {
+            ItemStack restored = serialized.clone();
+            Material restoredType = restored.getType();
+            int minimumAmount = Math.max(1, section.getInt("amount.min", restored.getAmount()));
+            int maximumAmount = Math.max(minimumAmount,
+                    section.getInt("amount.max", minimumAmount));
+            minimumAmount = Math.min(minimumAmount, restoredType.getMaxStackSize());
+            maximumAmount = Math.min(maximumAmount, restoredType.getMaxStackSize());
+            int restoredAmount = randomAmount
+                    ? ThreadLocalRandom.current().nextInt(minimumAmount, maximumAmount + 1)
+                    : minimumAmount;
+            restored.setAmount(restoredAmount);
+            return restored;
+        }
+
+        // Совместимость с предметами, сохранёнными старыми версиями плагина.
         Material material = Material.matchMaterial(section.getString("material", "STONE"));
         if (material == null || !material.isItem()) {
             return new ItemStack(Material.STONE);
