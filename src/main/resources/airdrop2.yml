@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 4
+config-version: 5
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
