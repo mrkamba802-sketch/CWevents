@@ -44,6 +44,15 @@ hologram:
 
 bossbar:
   title: "&cАирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
+  status:
+    descent: "Падение груза"
+    capture: "Захват"
+    loot: "Фонтан лута"
+    self-destruct: "Самоуничтожение"
+    ascending: "Вознесение"
+
+mini-events:
+  guard-name: "&cОхранник груза"
 
 loot:
   items:
