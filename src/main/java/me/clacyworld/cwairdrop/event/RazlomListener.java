@@ -13,6 +13,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -21,6 +22,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -32,6 +35,23 @@ public final class RazlomListener implements Listener {
 
     public RazlomListener(JavaPlugin plugin, RazlomManager manager) {
         this.manager = manager;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRiftSpiderAttack(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player player)
+                || !manager.isRiftSpider(event.getDamager())) {
+            return;
+        }
+
+        int duration = Math.max(1,
+                manager.getConfig().getInt("rift.spiders.effect-duration-seconds", 6)) * 20;
+        player.addPotionEffect(new PotionEffect(
+                PotionEffectType.POISON, duration, 1, true, true, true));
+        player.addPotionEffect(new PotionEffect(
+                PotionEffectType.BLINDNESS, duration, 0, true, true, true));
+        player.addPotionEffect(new PotionEffect(
+                PotionEffectType.SLOWNESS, duration, 0, true, true, true));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
