@@ -5,6 +5,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
@@ -18,21 +19,28 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
+/**
+ * Независимая таблица лута, привязанная к конкретному файлу и корневому разделу.
+ */
 public final class LootTable {
 
     private final JavaPlugin plugin;
+    private final FileConfiguration config;
+    private final String rootPath;
+    private final Runnable saveAction;
 
-    public LootTable(JavaPlugin plugin) {
+    public LootTable(JavaPlugin plugin, FileConfiguration config, String rootPath,
+                     Runnable saveAction) {
         this.plugin = plugin;
+        this.config = config;
+        this.rootPath = rootPath + ".items";
+        this.saveAction = saveAction;
     }
 
-    /**
-     * Создаёт содержимое одного аирдропа.
-     *
-     * chance — реальная вероятность первого появления каждой записи за событие.
-     * Чтобы гарантировать заданное число наград, недостающие слоты заполняются
-     * повторными случайными выборами из записей с положительным шансом.
-     */
+    public FileConfiguration getConfig() {
+        return config;
+    }
+
     public List<ItemStack> rollAirdropLoot(int minimumItems, int maximumItems) {
         int minimum = Math.max(1, minimumItems);
         int maximum = Math.max(minimum, maximumItems);
@@ -40,9 +48,8 @@ public final class LootTable {
 
         List<LootEntry> eligible = getEligibleEntries();
         if (eligible.isEmpty()) {
-            plugin.getLogger().warning(
-                    "Таблица лута пуста или у всех предметов chance <= 0. Фонтан лута будет пустым."
-            );
+            plugin.getLogger().warning("Таблица лута " + rootPath
+                    + " пуста или у всех предметов chance <= 0.");
             return List.of();
         }
 
@@ -57,67 +64,55 @@ public final class LootTable {
             Collections.shuffle(selected);
             selected = new ArrayList<>(selected.subList(0, targetCount));
         }
-
         while (selected.size() < targetCount) {
-            LootEntry chosen = weightedRandomEntry(eligible);
-            selected.add(createStack(chosen.key(), true));
+            selected.add(createStack(weightedRandomEntry(eligible).key(), true));
         }
-
         Collections.shuffle(selected);
         return selected;
     }
 
     public List<String> getKeys() {
-        ConfigurationSection section = plugin.getConfig().getConfigurationSection("loot.items");
+        ConfigurationSection section = config.getConfigurationSection(rootPath);
         if (section == null) {
             return List.of();
         }
-
-        return section.getKeys(false).stream()
-                .sorted(Comparator.naturalOrder())
-                .toList();
+        return section.getKeys(false).stream().sorted(Comparator.naturalOrder()).toList();
     }
 
     public double getChance(String key) {
-        return plugin.getConfig().getDouble("loot.items." + key + ".chance", 0.0);
+        return config.getDouble(path(key) + ".chance", 0.0);
     }
 
     public boolean adjustChance(String key, double amount) {
-        ConfigurationSection section = plugin.getConfig()
-                .getConfigurationSection("loot.items." + key);
+        ConfigurationSection section = config.getConfigurationSection(path(key));
         if (section == null) {
             return false;
         }
-
         double current = section.getDouble("chance", 0.0);
         double updated = Math.max(0.0, Math.min(100.0, current + amount));
         section.set("chance", Math.round(updated * 100.0) / 100.0);
-        plugin.saveConfig();
+        saveAction.run();
         return true;
     }
 
     public boolean remove(String key) {
-        if (!plugin.getConfig().contains("loot.items." + key)) {
+        if (!config.contains(path(key))) {
             return false;
         }
-
-        plugin.getConfig().set("loot.items." + key, null);
-        plugin.saveConfig();
+        config.set(path(key), null);
+        saveAction.run();
         return true;
     }
 
-    /**
-     * Сохраняет предмет из руки игрока как новую запись таблицы лута.
-     */
     public String addFromItem(ItemStack source, double chance) {
         if (source == null || source.getType().isAir()) {
             return null;
         }
 
         double safeChance = Math.max(0.0, Math.min(100.0, chance));
-        ConfigurationSection root = plugin.getConfig().getConfigurationSection("loot.items");
+        ConfigurationSection root = config.getConfigurationSection(rootPath);
         if (root == null) {
-            root = plugin.getConfig().createSection("loot.items");
+            root = config.createSection(rootPath);
         }
 
         int nextId = 1;
@@ -140,18 +135,10 @@ public final class LootTable {
                 section.set("name", toAmpersandCodes(meta.getDisplayName()));
             }
             if (meta.hasLore() && meta.getLore() != null) {
-                section.set("lore", meta.getLore().stream()
-                        .map(this::toAmpersandCodes)
-                        .toList());
+                section.set("lore", meta.getLore().stream().map(this::toAmpersandCodes).toList());
             }
-
-            Map<Enchantment, Integer> enchants;
-            if (meta instanceof EnchantmentStorageMeta storedBook) {
-                enchants = storedBook.getStoredEnchants();
-            } else {
-                enchants = meta.getEnchants();
-            }
-
+            Map<Enchantment, Integer> enchants = meta instanceof EnchantmentStorageMeta storedBook
+                    ? storedBook.getStoredEnchants() : meta.getEnchants();
             if (!enchants.isEmpty()) {
                 ConfigurationSection enchantSection = section.createSection("enchantments");
                 for (Map.Entry<Enchantment, Integer> entry : enchants.entrySet()) {
@@ -164,7 +151,7 @@ public final class LootTable {
             section.set("enchantments", Map.of());
         }
 
-        plugin.saveConfig();
+        saveAction.run();
         return key;
     }
 
@@ -174,26 +161,22 @@ public final class LootTable {
 
     private List<LootEntry> getEligibleEntries() {
         List<LootEntry> entries = new ArrayList<>();
-        ConfigurationSection root = plugin.getConfig().getConfigurationSection("loot.items");
+        ConfigurationSection root = config.getConfigurationSection(rootPath);
         if (root == null) {
             return entries;
         }
-
         for (String key : root.getKeys(false)) {
             ConfigurationSection section = root.getConfigurationSection(key);
             if (section == null) {
                 continue;
             }
-
-            double chance = Math.max(0.0,
-                    Math.min(100.0, section.getDouble("chance", 0.0)));
+            double chance = Math.max(0.0, Math.min(100.0, section.getDouble("chance", 0.0)));
             if (chance <= 0.0) {
                 continue;
             }
-
             Material material = Material.matchMaterial(section.getString("material", "STONE"));
             if (material == null || !material.isItem()) {
-                plugin.getLogger().warning("Пропущен loot.items." + key
+                plugin.getLogger().warning("Пропущен " + path(key)
                         + ": неизвестный или не-item material.");
                 continue;
             }
@@ -206,7 +189,6 @@ public final class LootTable {
         double totalWeight = entries.stream().mapToDouble(LootEntry::chance).sum();
         double selected = ThreadLocalRandom.current().nextDouble(totalWeight);
         double cursor = 0.0;
-
         for (LootEntry entry : entries) {
             cursor += entry.chance();
             if (selected < cursor) {
@@ -217,14 +199,11 @@ public final class LootTable {
     }
 
     private ItemStack createStack(String key, boolean randomAmount) {
-        ConfigurationSection section = plugin.getConfig()
-                .getConfigurationSection("loot.items." + key);
+        ConfigurationSection section = config.getConfigurationSection(path(key));
         if (section == null) {
             return new ItemStack(Material.STONE);
         }
-
-        String materialName = section.getString("material", "STONE");
-        Material material = Material.matchMaterial(materialName);
+        Material material = Material.matchMaterial(section.getString("material", "STONE"));
         if (material == null || !material.isItem()) {
             return new ItemStack(Material.STONE);
         }
@@ -234,20 +213,17 @@ public final class LootTable {
         minimum = Math.min(minimum, material.getMaxStackSize());
         maximum = Math.min(maximum, material.getMaxStackSize());
         int amount = randomAmount
-                ? ThreadLocalRandom.current().nextInt(minimum, maximum + 1)
-                : minimum;
+                ? ThreadLocalRandom.current().nextInt(minimum, maximum + 1) : minimum;
 
         ItemStack stack = new ItemStack(material, amount);
         ItemMeta meta = stack.getItemMeta();
         if (meta == null) {
             return stack;
         }
-
         String name = section.getString("name");
         if (name != null && !name.isBlank()) {
             meta.setDisplayName(Text.legacy(name));
         }
-
         List<String> lore = section.getStringList("lore");
         if (!lore.isEmpty()) {
             meta.setLore(lore.stream().map(Text::legacy).toList());
@@ -262,18 +238,16 @@ public final class LootTable {
                 } catch (NumberFormatException ignored) {
                     continue;
                 }
-
                 NamespacedKey enchantmentKey = NamespacedKey.fromString(entry.getKey());
                 if (enchantmentKey == null) {
                     enchantmentKey = NamespacedKey.minecraft(entry.getKey());
                 }
                 Enchantment enchantment = Registry.ENCHANTMENT.get(enchantmentKey);
                 if (enchantment == null || level < 1) {
-                    plugin.getLogger().warning("Неизвестное зачарование в loot.items."
-                            + key + ": " + entry.getKey());
+                    plugin.getLogger().warning("Неизвестное зачарование в " + path(key)
+                            + ": " + entry.getKey());
                     continue;
                 }
-
                 if (meta instanceof EnchantmentStorageMeta storedBook) {
                     storedBook.addStoredEnchant(enchantment, level, true);
                 } else {
@@ -281,9 +255,12 @@ public final class LootTable {
                 }
             }
         }
-
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    private String path(String key) {
+        return rootPath + "." + key;
     }
 
     private String toAmpersandCodes(String input) {
