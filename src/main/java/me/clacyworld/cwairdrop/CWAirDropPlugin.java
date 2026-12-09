@@ -136,11 +136,30 @@ public final class CWAirDropPlugin extends JavaPlugin {
 
             // Старый config.yml содержал прежний диапазон 17–29 предметов.
             // При миграции обычный аирдроп получает новый диапазон 7–13.
-            if (id.equals("airdrop1")
-                    && config.getInt("loot.min-items-per-airdrop", 17) == 17
-                    && config.getInt("loot.max-items-per-airdrop", 29) == 29) {
-                config.set("loot.min-items-per-airdrop", 7);
-                config.set("loot.max-items-per-airdrop", 13);
+            if (id.equals("airdrop1")) {
+                if (config.getInt("loot.min-items-per-airdrop", 17) == 17
+                        && config.getInt("loot.max-items-per-airdrop", 29) == 29) {
+                    config.set("loot.min-items-per-airdrop", 7);
+                    config.set("loot.max-items-per-airdrop", 13);
+                }
+
+                String defaultName = "&aОбычный Аирдроп";
+                if ("&cАирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
+                        .equals(config.getString("bossbar.title"))) {
+                    config.set("bossbar.title", defaultName
+                            + " &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%");
+                }
+                if ("&c&lТАИНСТВЕННЫЙ ГРУЗ".equals(config.getString("hologram.title"))) {
+                    config.set("hologram.title", defaultName);
+                }
+                if ("&8Настройка лута аирдропа".equals(config.getString("loot.gui.title"))) {
+                    config.set("loot.gui.title", "&8Лут: " + defaultName);
+                }
+                if ("&fНад миром замечен таинственный груз! Координаты: &e%x%, %y%, %z%&f."
+                        .equals(config.getString("messages.start"))) {
+                    config.set("messages.start",
+                            "&fНачался &r%event-name%&f! Координаты: &e%x%, %y%, %z%&f.");
+                }
             }
             config.save(file);
         } catch (IOException | NullPointerException exception) {
