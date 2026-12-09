@@ -88,9 +88,9 @@ public final class LootMenuListener implements Listener {
             String key = lootTable.addFromItem(hand, defaultChance);
             if (key == null) {
                 player.sendMessage(Text.component(lootTable.getConfig().getString("messages.prefix",
-                        plugin.getConfig().getString("messages.prefix", ""))
+                        lootTable.getConfig().getString("messages.prefix", ""))
                         + lootTable.getConfig().getString("messages.loot-hold-item",
-                        plugin.getConfig().getString("messages.loot-hold-item",
+                        lootTable.getConfig().getString("messages.loot-hold-item",
                         "&cВозьмите предмет в основную руку."))));
             } else {
                 sendConfigured(player, "messages.loot-menu-added",
@@ -114,11 +114,11 @@ public final class LootMenuListener implements Listener {
     private void sendConfigured(Player player, String path, String fallback,
                                 String item, String chance) {
         String message = lootTable.getConfig().getString(path,
-                plugin.getConfig().getString(path, fallback))
+                lootTable.getConfig().getString(path, fallback))
                 .replace("%item%", item)
                 .replace("%chance%", chance);
         String prefix = lootTable.getConfig().getString("messages.prefix",
-                plugin.getConfig().getString("messages.prefix", ""));
+                lootTable.getConfig().getString("messages.prefix", ""));
         player.sendMessage(Text.component(prefix + message));
     }
 
