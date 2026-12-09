@@ -527,6 +527,10 @@ public final class RazlomManager {
         return config;
     }
 
+    public boolean consumeUnstableOre(Location location) {
+        return active != null && location != null && active.unstableOres.remove(location.getBlock().getLocation());
+    }
+
     public boolean teleportToCenter(Player player) {
         if (active == null || player == null) {
             return false;
