@@ -23,6 +23,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 public final class RazlomListener implements Listener {
@@ -156,26 +158,18 @@ public final class RazlomListener implements Listener {
     }
 
     private void warn(Player player) {
-        double radius = Math.max(1.0, plugin.getConfig().getDouble("razlom.lifetime-seconds", 3600));
-        radius = Math.max(1.0, plugin.getConfig().getDouble("protection.radius", 125.0));
-        String chat = plugin.getConfig().getString("messages.prefix", "");
-        // Сообщения и радиус берутся из razlom.yml через менеджер-конфигурацию.
-        chat = chat + "";
-        String configuredChat = plugin.getConfig().getString("messages.prefix", "");
-        String message = managerMessage("quarantine.chat-message",
-                "&fВ зоне разлома &a(%radius% блоков) &cзапрещены команды, блоки, трезубцы, элитры и фейерверки!");
-        String actionbar = managerMessage("quarantine.actionbar-message",
+        double radius = Math.max(1.0, manager.getConfig().getDouble("quarantine.radius", 125.0));
+        String prefix = manager.getConfig().getString("messages.prefix", "");
+        String message = manager.getConfig().getString("quarantine.chat-message",
+                manager.getConfig().getString("messages.quarantine-chat",
+                        "&fВ зоне разлома &a(%radius% блоков) &cзапрещены команды, блоки, трезубцы, элитры и фейерверки!"));
+        String actionbar = manager.getConfig().getString("quarantine.actionbar-message",
                 "&cРазлом: команды, строительство, трезубцы, элитры и фейерверки запрещены!");
-        message = message.replace("%radius%", format(radius));
-        player.sendMessage(Text.component(configuredChat + message));
+        String radiusText = new DecimalFormat("0.##",
+                DecimalFormatSymbols.getInstance(Locale.US)).format(radius);
+        message = message.replace("%radius%", radiusText);
+        player.sendMessage(Text.component(prefix + message));
         player.sendActionBar(Text.component(actionbar));
     }
 
-    private String managerMessage(String path, String fallback) {
-        return manager.getConfig().getString(path, fallback);
-    }
-
-    private String format(double value) {
-        return String.format(Locale.US, value == Math.rint(value) ? "%.0f" : "%.##f", value);
-    }
 }
