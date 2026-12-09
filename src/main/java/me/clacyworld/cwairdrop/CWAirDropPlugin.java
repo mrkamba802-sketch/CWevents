@@ -38,6 +38,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
     private final Map<String, FileConfiguration> airdropConfigs = new LinkedHashMap<>();
     private final Map<String, LootTable> lootTables = new LinkedHashMap<>();
     private final Map<String, AirDropManager> airDropManagers = new LinkedHashMap<>();
+    private final Map<String, LootMenu> lootMenus = new LinkedHashMap<>();
 
     private RazlomManager razlomManager;
     private File razlomFile;
@@ -106,8 +107,6 @@ public final class CWAirDropPlugin extends JavaPlugin {
         getLogger().info("CW-AirDrop enabled: airdrop1 + airdrop2 + airdrop3 + tectonic rift.");
     }
 
-    private final Map<String, LootMenu> lootMenus = new LinkedHashMap<>();
-
     private void ensureDataFolder() {
         if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
             getLogger().severe("Не удалось создать папку CW-AirDrop.");
@@ -159,6 +158,47 @@ public final class CWAirDropPlugin extends JavaPlugin {
                         .equals(config.getString("messages.start"))) {
                     config.set("messages.start",
                             "&fНачался &r%event-name%&f! Координаты: &e%x%, %y%, %z%&f.");
+                }
+                if ("&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
+                        .equals(config.getString("messages.status-active"))) {
+                    config.set("messages.status-active",
+                            "&fАктивно событие &r%event-name%&f: &e%x%, %y%, %z%&f. Стадия: &e%status%&f.");
+                }
+                if ("&eИспользование: /cwairdrop create loot <шанс 0-100>"
+                        .equals(config.getString("messages.loot-create-usage"))) {
+                    config.set("messages.loot-create-usage",
+                            "&eИспользование: /cwairdrop create <шанс 0-100> <название>");
+                }
+                if ("&fГруз приземлился! Захватите территорию и дождитесь открытия."
+                        .equals(config.getString("messages.landed"))) {
+                    config.set("messages.landed",
+                            "&f%event-name% &fприземлился! Захватите территорию и дождитесь открытия.");
+                }
+                if ("&aГруз вскрыт! Начался фонтан лута."
+                        .equals(config.getString("messages.opened"))) {
+                    config.set("messages.opened",
+                            "&a%event-name% &aвскрыт! Начался фонтан лута.");
+                }
+                if ("&aАирдроп завершён. Забирайте добычу!"
+                        .equals(config.getString("messages.opened-finished"))) {
+                    config.set("messages.opened-finished",
+                            "&a%event-name% &aзавершён. Забирайте добычу!");
+                }
+                List<String> oldHelp = config.getStringList("messages.help");
+                if (oldHelp.stream().anyMatch(line -> line.contains("create loot"))) {
+                    config.set("messages.help", List.of(
+                            "&8&m--------------------------------",
+                            "&c&lCW-AirDrop &7— мировые события",
+                            "&aОбычный Аирдроп &7— стандартные награды",
+                            "&6Редкий Аирдроп &7— улучшенный лут",
+                            "&cЛегендарный Аирдроп &7— ценные награды",
+                            "&e/cwairdrop start <airdrop1|airdrop2|airdrop3|razlom> &7— запуск",
+                            "&e/cwairdrop tp <название> &7— телепортация к событию",
+                            "&e/cwairdrop create <шанс> <название> &7— добавить предмет из руки",
+                            "&e/cwairdrop loot menu <название> &7— редактор лута",
+                            "&e/cwairdrop status &7— статус событий",
+                            "&8&m--------------------------------"
+                    ));
                 }
             }
             config.save(file);
