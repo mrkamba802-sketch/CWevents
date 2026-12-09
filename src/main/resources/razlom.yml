@@ -85,7 +85,7 @@ messages:
   loot-invalid-chance: "&cУкажите число от 0 до 100."
   loot-create-usage: "&eИспользование: /cwairdrop create loot <шанс 0-100> razlom"
   loot-menu-usage: "&eИспользование: /cwairdrop loot menu razlom"
-  tp-success: "&aВы телепортированы к эпицентру разлома."
+
 
 # Таблица лута независима от config.yml. Доступна через
 # /cwairdrop create loot <chance> razlom и /cwairdrop loot menu razlom.
