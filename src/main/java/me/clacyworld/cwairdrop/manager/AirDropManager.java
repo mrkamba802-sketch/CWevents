@@ -72,6 +72,10 @@ public final class AirDropManager {
         this.tickerTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
+    public boolean startManual() {
+        return startEvent(false);
+    }
+
     public boolean startAutomatic() {
         return startEvent(true);
     }
