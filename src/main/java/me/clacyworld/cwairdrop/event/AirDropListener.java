@@ -10,6 +10,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Openable;
 import org.bukkit.entity.EnderPearl;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -20,6 +21,7 @@ import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -260,6 +262,20 @@ public final class AirDropListener implements Listener {
             event.setCancelled(true);
             sendRestrictionMessage(event.getPlayer(), "commands",
                     "&fВ радиусе &a[радиус] &fкоманды заблокированы.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrossbowFirework(EntityShootBowEvent event) {
+        if (!(event.getEntity() instanceof Player player)
+                || !(event.getProjectile() instanceof Firework)) {
+            return;
+        }
+
+        if (manager.isProtectedPlayerAction(player, player.getLocation())) {
+            event.setCancelled(true);
+            sendRestrictionMessage(player, "fireworks",
+                    "&fВ радиусе &a[радиус] &fфейерверки запрещены.");
         }
     }
 
