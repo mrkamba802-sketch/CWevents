@@ -19,7 +19,6 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -29,11 +28,9 @@ import java.util.Locale;
 
 public final class RazlomListener implements Listener {
 
-    private final JavaPlugin plugin;
     private final RazlomManager manager;
 
     public RazlomListener(JavaPlugin plugin, RazlomManager manager) {
-        this.plugin = plugin;
         this.manager = manager;
     }
 
@@ -80,10 +77,6 @@ public final class RazlomListener implements Listener {
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
-        if (event.getHand() != null && event.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
-
         Player player = event.getPlayer();
         if (!manager.isProtectedPlayerAction(player, player.getLocation())) {
             return;
@@ -111,12 +104,10 @@ public final class RazlomListener implements Listener {
 
         // Фейерверк, запущенный рукой/арбалетом в карантинной зоне.
         if (event.getEntity() instanceof Firework firework
-                && manager.isInsideQuarantine(firework.getLocation())) {
+                && firework.getShooter() instanceof Player player
+                && manager.isProtectedPlayerAction(player, player.getLocation())) {
             event.setCancelled(true);
-            if (firework.getShooter() instanceof Player player
-                    && manager.isProtectedPlayerAction(player, player.getLocation())) {
-                warn(player);
-            }
+            warn(player);
         }
     }
 
