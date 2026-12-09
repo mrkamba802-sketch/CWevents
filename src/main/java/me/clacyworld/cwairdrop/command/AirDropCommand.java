@@ -284,6 +284,16 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
                 || args[0].equalsIgnoreCase("tp"))) {
             return eventChoices(args[1]);
         }
+        if (args.length == 3 && args[0].equalsIgnoreCase("create")
+                && args[1].equalsIgnoreCase("loot")) {
+            return List.of("1", "5", "10", "25", "50", "100").stream()
+                    .filter(value -> value.startsWith(args[2]))
+                    .toList();
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("create")
+                && args[1].equalsIgnoreCase("loot")) {
+            return eventChoices(args[3]);
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("create")) {
             return List.of("1", "5", "10", "25", "50", "100").stream()
                     .filter(value -> value.startsWith(args[1]))
@@ -298,16 +308,6 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
         if (args.length == 3 && args[0].equalsIgnoreCase("loot")
                 && args[1].equalsIgnoreCase("menu")) {
             return eventChoices(args[2]);
-        }
-        if (args.length == 3 && args[0].equalsIgnoreCase("create")
-                && args[1].equalsIgnoreCase("loot")) {
-            return List.of("1", "5", "10", "25", "50", "100").stream()
-                    .filter(value -> value.startsWith(args[2]))
-                    .toList();
-        }
-        if (args.length == 4 && args[0].equalsIgnoreCase("create")
-                && args[1].equalsIgnoreCase("loot")) {
-            return eventChoices(args[3]);
         }
         return List.of();
     }
