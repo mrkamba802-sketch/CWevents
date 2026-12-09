@@ -38,6 +38,7 @@ protection:
 
 event:
   display-name: "&aОбычный Аирдроп"
+  description: "Обычный аирдроп"
   lifetime-seconds: 2700
   capture-seconds: 180
   glow-interval-seconds: 5
@@ -72,7 +73,7 @@ loot:
   max-items-per-airdrop: 13
   default-chance: 1.0
   gui:
-    title: "&8Настройка лута аирдропа"
+    title: "&8Лут: &aОбычный Аирдроп"
     chance-step: 1.0
     previous-button-name: "&eПредыдущая страница"
     previous-button-lore: "&7Перейти назад"
@@ -148,23 +149,26 @@ messages:
   start-failed: "&cНе удалось найти безопасное место для груза. Проверьте мир и радиус поиска."
   already-running: "&cСобытие уже запущено."
   no-event: "&cСейчас активного аирдропа нет."
-  landed: "&fГруз приземлился! Захватите территорию и дождитесь открытия."
-  opened: "&aГруз вскрыт! Начался фонтан лута."
-  opened-finished: "&aАирдроп завершён. Забирайте добычу!"
-  timeout-start: "&cГруз не был захвачен. Самоуничтожение через &f%seconds%&c сек.!"
-  timeout-tick: "&cСамоуничтожение груза через &f%seconds%&c сек.!"
-  timeout-finished: "&fНикто не смог захватить груз... Он вознесся обратно в небеса!"
+  landed: "&f%event-name% &fприземлился! Захватите территорию и дождитесь открытия."
+  opened: "&a%event-name% &aвскрыт! Начался фонтан лута."
+  opened-finished: "&a%event-name% &aзавершён. Забирайте добычу!"
+  timeout-start: "&c%event-name% &cне был захвачен. Самоуничтожение через &f%seconds%&c сек.!"
+  timeout-tick: "&cСамоуничтожение %event-name% &cчерез &f%seconds%&c сек.!"
+  timeout-finished: "&fНикто не смог захватить %event-name%&f... Он вознесся обратно в небеса!"
   tp-success: "&aВы телепортированы к аирдропу."
   admin-only: "&cЭта команда доступна только администраторам."
   player-only: "&cЭту команду может выполнить только игрок."
   help:
     - "&8&m--------------------------------"
-    - "&c&lCW-AirDrop &7— команды"
-    - "&e/cwairdrop start <airdrop1|airdrop2|airdrop3|razlom> &7— запустить событие"
-    - "&e/cwairdrop tp <airdrop1|airdrop2|airdrop3|razlom> &7— телепортироваться к событию"
-    - "&e/cwairdrop status &7— статус события"
+    - "&c&lCW-AirDrop &7— мировые события"
+    - "&aОбычный Аирдроп &7— стандартные награды"
+    - "&6Редкий Аирдроп &7— улучшенный лут"
+    - "&cЛегендарный Аирдроп &7— ценные награды"
+    - "&e/cwairdrop start <airdrop1|airdrop2|airdrop3|razlom> &7— запуск"
+    - "&e/cwairdrop tp <название> &7— телепортация к событию"
     - "&e/cwairdrop create <шанс> <название> &7— добавить предмет из руки"
-    - "&e/cwairdrop loot menu <название> &7— меню настройки лута"
+    - "&e/cwairdrop loot menu <название> &7— редактор лута"
+    - "&e/cwairdrop status &7— статус событий"
     - "&8&m--------------------------------"
   status-active: "&fАктивно событие &r%event-name%&f: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
   status-inactive: "&7Сейчас нет активного аирдропа."
