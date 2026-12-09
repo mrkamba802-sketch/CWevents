@@ -523,6 +523,10 @@ public final class RazlomManager {
         return lootTable;
     }
 
+    public org.bukkit.configuration.file.FileConfiguration getConfig() {
+        return config;
+    }
+
     public boolean teleportToCenter(Player player) {
         if (active == null || player == null) {
             return false;
