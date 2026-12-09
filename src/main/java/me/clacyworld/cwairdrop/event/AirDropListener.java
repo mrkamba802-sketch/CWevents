@@ -31,6 +31,7 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -279,17 +280,33 @@ public final class AirDropListener implements Listener {
      * Игрок не сможет обойти запрет, уже летя на элитрах, а затем влетев в сферу.
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onMoveWhileGliding(PlayerMoveEvent event) {
+    public void onMoveIntoProtectedZone(PlayerMoveEvent event) {
         if (event.getTo() == null) {
             return;
         }
 
         Player player = event.getPlayer();
-        if (!player.isGliding() || player.hasPermission(AirDropManager.BYPASS_PERMISSION)) {
+        if (player.hasPermission(AirDropManager.BYPASS_PERMISSION)) {
             return;
         }
 
-        if (!manager.isInsideZone(event.getFrom()) && manager.isInsideZone(event.getTo())) {
+        boolean enteredZone = !manager.isInsideZone(event.getFrom())
+                && manager.isInsideZone(event.getTo());
+        if (!enteredZone) {
+            return;
+        }
+
+        // Не оставляем открытым контейнер/рабочий интерфейс, открытый до входа в сферу.
+        var openView = player.getOpenInventory();
+        if (openView.getTopInventory().getType() != InventoryType.CRAFTING
+                && !(openView.getTopInventory().getHolder() instanceof LootMenuHolder)) {
+            player.closeInventory();
+            sendRestrictionMessage(player, "containers",
+                    "&fВ радиусе &a[радиус] &fоткрывать контейнеры запрещено.");
+        }
+
+        // Останавливаем элитру при пересечении границы, даже если игрок начал полёт снаружи.
+        if (player.isGliding()) {
             player.setGliding(false);
             sendRestrictionMessage(player, "elytra",
                     "&fВ радиусе &a[радиус] &fэлитры запрещены.");
