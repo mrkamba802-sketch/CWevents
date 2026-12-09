@@ -150,7 +150,7 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
         }
 
         String fallback = plugin.getConfig().getString("messages.loot-added",
-                "&aПредмет &f%item% &aдобавлен в лут с шансом &f%chance%%%&a.");
+                "&aПредмет &f%item% &aдобавлен в лут с шансом &f%chance%&a%.");
         String message = table.getConfig().getString("messages.loot-added", fallback)
                 .replace("%item%", key)
                 .replace("%chance%", format(chance));
