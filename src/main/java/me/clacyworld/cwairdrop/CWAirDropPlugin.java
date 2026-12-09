@@ -133,6 +133,15 @@ public final class CWAirDropPlugin extends JavaPlugin {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
             config.setDefaults(defaults);
             config.options().copyDefaults(true);
+
+            // Старый config.yml содержал прежний диапазон 17–29 предметов.
+            // При миграции обычный аирдроп получает новый диапазон 7–13.
+            if (id.equals("airdrop1")
+                    && config.getInt("loot.min-items-per-airdrop", 17) == 17
+                    && config.getInt("loot.max-items-per-airdrop", 29) == 29) {
+                config.set("loot.min-items-per-airdrop", 7);
+                config.set("loot.max-items-per-airdrop", 13);
+            }
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
