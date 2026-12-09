@@ -45,8 +45,8 @@ public final class CWAirDropPlugin extends JavaPlugin {
         this.airDropManager = new AirDropManager(this, worldGuardHook, airDropLoot);
         this.razlomManager = new RazlomManager(this, worldGuardHook, razlomConfig, razlomLoot);
 
-        LootMenu airDropMenu = new LootMenu(this, airDropLoot);
-        LootMenu razlomMenu = new LootMenu(this, razlomLoot);
+        LootMenu airDropMenu = new LootMenu(airDropLoot, "airdrop");
+        LootMenu razlomMenu = new LootMenu(razlomLoot, "razlom");
 
         getServer().getPluginManager().registerEvents(
                 new AirDropListener(this, airDropManager), this);
