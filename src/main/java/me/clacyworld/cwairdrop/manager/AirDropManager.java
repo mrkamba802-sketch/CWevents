@@ -106,10 +106,10 @@ public final class AirDropManager {
         boolean wasForceLoaded = chunk.isForceLoaded();
         chunk.setForceLoaded(true);
 
-        int captureSeconds = Math.max(1, plugin.getConfig().getInt("event.capture-seconds", 180));
-        int height = Math.max(1, plugin.getConfig().getInt("spawn.drop-height", 40));
+        int captureSeconds = Math.max(1, config.getInt("event.capture-seconds", 180));
+        int height = Math.max(1, config.getInt("spawn.drop-height", 40));
         Material crateMaterial = Material.matchMaterial(
-                plugin.getConfig().getString("spawn.crate-material", "CRYING_OBSIDIAN")
+                config.getString("spawn.crate-material", "CRYING_OBSIDIAN")
         );
         if (crateMaterial == null || !crateMaterial.isBlock()) {
             crateMaterial = Material.CRYING_OBSIDIAN;
@@ -128,8 +128,8 @@ public final class AirDropManager {
                 crateMaterial
         );
 
-        String prefix = plugin.getConfig().getString("messages.prefix", "&8[&cАирдроп&8] ");
-        String message = plugin.getConfig().getString("messages.start",
+        String prefix = config.getString("messages.prefix", "&8[&cАирдроп&8] ");
+        String message = config.getString("messages.start",
                 "&fНад миром замечен таинственный груз! Координаты: &e%x%, %y%, %z%&f.");
         broadcastRaw(prefix + applyCoordinates(message, landing));
         refreshBossBar();
@@ -148,10 +148,10 @@ public final class AirDropManager {
         }
 
         Location worldSpawn = world.getSpawnLocation();
-        double centerX = plugin.getConfig().getDouble("spawn.center-x", worldSpawn.getX());
-        double centerZ = plugin.getConfig().getDouble("spawn.center-z", worldSpawn.getZ());
-        double radius = Math.max(1.0, plugin.getConfig().getDouble("spawn.search-radius", 5000.0));
-        int attempts = Math.max(100, plugin.getConfig().getInt("spawn.max-attempts", 1200));
+        double centerX = config.getDouble("spawn.center-x", worldSpawn.getX());
+        double centerZ = config.getDouble("spawn.center-z", worldSpawn.getZ());
+        double radius = Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0));
+        int attempts = Math.max(100, config.getInt("spawn.max-attempts", 1200));
         return me.clacyworld.cwairdrop.util.WorldEventLocationFinder.findSurface(
                 world, worldGuard, centerX, centerZ, radius, attempts
         );
@@ -206,7 +206,7 @@ public final class AirDropManager {
             if (session.phase != Phase.LOOT && session.phase != Phase.SELF_DESTRUCT
                     && session.phase != Phase.ASCENDING) {
                 long lifetimeTicks = Math.max(60L,
-                        plugin.getConfig().getLong("event.lifetime-seconds", 2700L)) * 20L;
+                        config.getLong("event.lifetime-seconds", 2700L)) * 20L;
                 if (session.ageTicks >= lifetimeTicks) {
                     beginSelfDestruct(session);
                 }
@@ -216,10 +216,10 @@ public final class AirDropManager {
 
     private void tickDescent(AirDropSession session) {
         session.descentTicks++;
-        int durationTicks = Math.max(1, plugin.getConfig().getInt("spawn.descent-seconds", 30)) * 20;
+        int durationTicks = Math.max(1, config.getInt("spawn.descent-seconds", 30)) * 20;
         double progress = Math.min(1.0, session.descentTicks / (double) durationTicks);
         double startY = session.landing.getY()
-                + Math.max(1, plugin.getConfig().getInt("spawn.drop-height", 40));
+                + Math.max(1, config.getInt("spawn.drop-height", 40));
         double y = startY + (session.landing.getY() + 0.65 - startY) * progress;
 
         Location current = session.landing.clone().add(0.0, y - session.landing.getY(), 0.0);
@@ -244,9 +244,10 @@ public final class AirDropManager {
         Location titleLocation = session.landing.clone().add(0.5, 2.55, 0.5);
         Location timerLocation = session.landing.clone().add(0.5, 2.25, 0.5);
         session.hologramTitle = spawnHologramLine(titleLocation,
-                plugin.getConfig().getString("hologram.title", "&c&lТАИНСТВЕННЫЙ ГРУЗ"));
+                config.getString("hologram.title", "%event-name%")
+                        .replace("%event-name%", getDisplayName()));
         session.hologramTimer = spawnHologramLine(timerLocation,
-                plugin.getConfig().getString("hologram.waiting", "&7Ожидание игроков рядом..."));
+                config.getString("hologram.waiting", "&7Ожидание игроков рядом..."));
 
         session.world().playSound(session.landing, Sound.ENTITY_GENERIC_EXPLODE, 1.6f, 0.85f);
         session.world().spawnParticle(Particle.EXPLOSION,
@@ -272,27 +273,27 @@ public final class AirDropManager {
     private void tickCapture(AirDropSession session) {
         session.ticksSinceLanding++;
 
-        int lifetimeSeconds = Math.max(60, plugin.getConfig().getInt("event.lifetime-seconds", 2700));
+        int lifetimeSeconds = Math.max(60, config.getInt("event.lifetime-seconds", 2700));
         if (session.ageTicks >= lifetimeSeconds * 20L) {
             beginSelfDestruct(session);
             return;
         }
 
         int glowInterval = Math.max(1,
-                plugin.getConfig().getInt("event.glow-interval-seconds", 5)) * 20;
+                config.getInt("event.glow-interval-seconds", 5)) * 20;
         if (session.ticksSinceLanding % glowInterval == 0) {
             applyGlowing(session);
         }
 
         int miniInterval = Math.max(1,
-                plugin.getConfig().getInt("event.mini-event-interval-seconds", 40)) * 20;
+                config.getInt("event.mini-event-interval-seconds", 40)) * 20;
         if (session.ticksSinceLanding % miniInterval == 0) {
             runMiniEvent(session);
         }
 
         if (session.ticksSinceLanding % 20 == 0) {
             double playerRadius = Math.max(1.0,
-                    plugin.getConfig().getDouble("protection.capture-player-radius", 10.0));
+                    config.getDouble("protection.capture-player-radius", 10.0));
             boolean playerNearby = getPlayersInRadius(
                     session.landing, playerRadius, true
             ).stream().anyMatch(player -> player.getGameMode() == GameMode.SURVIVAL);
@@ -314,16 +315,16 @@ public final class AirDropManager {
         }
 
         double radius = Math.max(1.0,
-                plugin.getConfig().getDouble("protection.capture-player-radius", 10.0));
+                config.getDouble("protection.capture-player-radius", 10.0));
         boolean playerNearby = getPlayersInRadius(session.landing, radius, true).stream()
                 .anyMatch(player -> player.getGameMode() == GameMode.SURVIVAL);
 
         String text;
         if (!playerNearby) {
-            text = plugin.getConfig().getString("hologram.waiting",
+            text = config.getString("hologram.waiting",
                     "&7Ожидание игроков рядом...");
         } else {
-            text = plugin.getConfig().getString("hologram.countdown",
+            text = config.getString("hologram.countdown",
                     "&eДо открытия: &f%seconds% сек.");
             text = text.replace("%seconds%", Integer.toString(Math.max(0, session.captureRemaining)));
         }
@@ -332,9 +333,9 @@ public final class AirDropManager {
 
     private void applyGlowing(AirDropSession session) {
         double radius = Math.max(1.0,
-                plugin.getConfig().getDouble("protection.glowing-radius", 15.0));
+                config.getDouble("protection.glowing-radius", 15.0));
         int duration = Math.max(1,
-                plugin.getConfig().getInt("event.glow-duration-seconds", 6)) * 20;
+                config.getInt("event.glow-duration-seconds", 6)) * 20;
 
         for (Player player : getPlayersInRadius(session.landing, radius, false)) {
             player.addPotionEffect(new PotionEffect(
@@ -353,7 +354,7 @@ public final class AirDropManager {
 
     private void runLightningMiniEvent(AirDropSession session) {
         double radius = Math.max(1.0,
-                plugin.getConfig().getDouble("protection.mini-event-radius", 8.0));
+                config.getDouble("protection.mini-event-radius", 8.0));
         List<Player> nearby = getPlayersInRadius(session.landing, radius, false);
 
         Location strikeLocation;
@@ -393,7 +394,7 @@ public final class AirDropManager {
             }
 
             Zombie zombie = session.world().spawn(spawn, Zombie.class);
-            String guardName = plugin.getConfig().getString(
+            String guardName = config.getString(
                     "mini-events.guard-name", "&cОхранник груза");
             zombie.setCustomName(Text.legacy(guardName));
             zombie.setCustomNameVisible(true);
@@ -451,9 +452,9 @@ public final class AirDropManager {
         broadcastSimple("messages.opened");
 
         int minimumItems = Math.max(1,
-                plugin.getConfig().getInt("loot.min-items-per-airdrop", 17));
+                config.getInt("loot.min-items-per-airdrop", 17));
         int maximumItems = Math.max(minimumItems,
-                plugin.getConfig().getInt("loot.max-items-per-airdrop", 29));
+                config.getInt("loot.max-items-per-airdrop", 29));
         session.lootItems = lootTable.rollAirdropLoot(minimumItems, maximumItems);
 
         if (session.lootItems.isEmpty()) {
@@ -463,9 +464,9 @@ public final class AirDropManager {
         }
 
         int fountainSeconds = Math.max(1,
-                plugin.getConfig().getInt("event.loot-fountain-seconds", 5));
+                config.getInt("event.loot-fountain-seconds", 5));
         int intervalTicks = Math.max(1,
-                plugin.getConfig().getInt("event.loot-burst-interval-ticks", 5));
+                config.getInt("event.loot-burst-interval-ticks", 5));
         int bursts = Math.max(1, (fountainSeconds * 20 + intervalTicks - 1) / intervalTicks);
 
         session.lootBursts = 0;
@@ -530,7 +531,7 @@ public final class AirDropManager {
         session.phase = Phase.SELF_DESTRUCT;
         session.selfDestructTicks = 0;
         session.selfDestructRemaining = Math.max(1,
-                plugin.getConfig().getInt("event.self-destruct-countdown-seconds", 10));
+                config.getInt("event.self-destruct-countdown-seconds", 10));
         broadcastWithToken("messages.timeout-start",
                 "%seconds%", Integer.toString(session.selfDestructRemaining));
         updateSelfDestructHologram(session);
@@ -555,7 +556,7 @@ public final class AirDropManager {
 
     private void updateSelfDestructHologram(AirDropSession session) {
         if (session.hologramTimer != null && session.hologramTimer.isValid()) {
-            String text = plugin.getConfig().getString("hologram.self-destruct",
+            String text = config.getString("hologram.self-destruct",
                     "&cСамоуничтожение через &f%seconds% сек.!");
             session.hologramTimer.setCustomName(Text.legacy(
                     text.replace("%seconds%", Integer.toString(Math.max(0, session.selfDestructRemaining)))
@@ -598,10 +599,10 @@ public final class AirDropManager {
     private void tickAscending(AirDropSession session) {
         session.ascentTicks++;
         int durationTicks = Math.max(1,
-                plugin.getConfig().getInt("event.ascent-seconds", 3)) * 20;
+                config.getInt("event.ascent-seconds", 3)) * 20;
         double progress = Math.min(1.0, session.ascentTicks / (double) durationTicks);
         double height = Math.max(1.0,
-                plugin.getConfig().getDouble("event.ascent-height", 25.0));
+                config.getDouble("event.ascent-height", 25.0));
         Location current = session.landing.clone().add(0.5, 0.8 + height * progress, 0.5);
 
         if (session.crateStand != null && session.crateStand.isValid()) {
@@ -651,22 +652,22 @@ public final class AirDropManager {
         }
 
         String status = switch (session.phase) {
-            case DESCENT -> plugin.getConfig().getString("bossbar.status.descent", "Падение груза");
-            case CAPTURE -> plugin.getConfig().getString("bossbar.status.capture", "Захват");
-            case LOOT -> plugin.getConfig().getString("bossbar.status.loot", "Фонтан лута");
-            case SELF_DESTRUCT -> plugin.getConfig().getString("bossbar.status.self-destruct",
+            case DESCENT -> config.getString("bossbar.status.descent", "Падение груза");
+            case CAPTURE -> config.getString("bossbar.status.capture", "Захват");
+            case LOOT -> config.getString("bossbar.status.loot", "Фонтан лута");
+            case SELF_DESTRUCT -> config.getString("bossbar.status.self-destruct",
                     "Самоуничтожение: " + session.selfDestructRemaining + " сек.");
-            case ASCENDING -> plugin.getConfig().getString("bossbar.status.ascending", "Вознесение");
+            case ASCENDING -> config.getString("bossbar.status.ascending", "Вознесение");
         };
 
         long lifetimeSeconds = Math.max(1L,
-                plugin.getConfig().getLong("event.lifetime-seconds", 2700L));
+                config.getLong("event.lifetime-seconds", 2700L));
         long remaining = Math.max(0L, lifetimeSeconds - session.ageTicks / 20L);
         String time = session.phase == Phase.SELF_DESTRUCT
                 ? session.selfDestructRemaining + " сек."
                 : formatTime(remaining);
 
-        String title = plugin.getConfig().getString("bossbar.title",
+        String title = config.getString("bossbar.title",
                 "&cАирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%");
         title = title.replace("%event-name%", getDisplayName())
                 .replace("%status%", status)
@@ -704,7 +705,7 @@ public final class AirDropManager {
                 || !Objects.equals(location.getWorld(), session.landing.getWorld())) {
             return false;
         }
-        double radius = Math.max(1.0, plugin.getConfig().getDouble("protection.radius", 30.0));
+        double radius = Math.max(1.0, config.getDouble("protection.radius", 30.0));
         return location.distanceSquared(session.landing) <= radius * radius;
     }
 
@@ -737,14 +738,14 @@ public final class AirDropManager {
 
     public String getStatus() {
         if (active == null) {
-            return plugin.getConfig().getString("bossbar.status.inactive", "неактивен");
+            return config.getString("bossbar.status.inactive", "неактивен");
         }
         return switch (active.phase) {
-            case DESCENT -> plugin.getConfig().getString("bossbar.status.descent", "Падение груза");
-            case CAPTURE -> plugin.getConfig().getString("bossbar.status.capture", "Захват");
-            case LOOT -> plugin.getConfig().getString("bossbar.status.loot", "Фонтан лута");
-            case SELF_DESTRUCT -> plugin.getConfig().getString("bossbar.status.self-destruct", "Самоуничтожение");
-            case ASCENDING -> plugin.getConfig().getString("bossbar.status.ascending", "Вознесение");
+            case DESCENT -> config.getString("bossbar.status.descent", "Падение груза");
+            case CAPTURE -> config.getString("bossbar.status.capture", "Захват");
+            case LOOT -> config.getString("bossbar.status.loot", "Фонтан лута");
+            case SELF_DESTRUCT -> config.getString("bossbar.status.self-destruct", "Самоуничтожение");
+            case ASCENDING -> config.getString("bossbar.status.ascending", "Вознесение");
         };
     }
 
@@ -811,14 +812,14 @@ public final class AirDropManager {
     }
 
     private void broadcastSimple(String path) {
-        String prefix = plugin.getConfig().getString("messages.prefix", "&8[&cАирдроп&8] ");
-        String message = plugin.getConfig().getString(path, "");
+        String prefix = config.getString("messages.prefix", "&8[&cАирдроп&8] ");
+        String message = config.getString(path, "");
         broadcastRaw(prefix + message);
     }
 
     private void broadcastWithToken(String path, String token, String value) {
-        String prefix = plugin.getConfig().getString("messages.prefix", "&8[&cАирдроп&8] ");
-        String message = plugin.getConfig().getString(path, "").replace(token, value);
+        String prefix = config.getString("messages.prefix", "&8[&cАирдроп&8] ");
+        String message = config.getString(path, "").replace(token, value);
         broadcastRaw(prefix + message);
     }
 
@@ -834,18 +835,18 @@ public final class AirDropManager {
 
     public void sendStatus(org.bukkit.command.CommandSender sender) {
         if (active == null) {
-            sender.sendMessage(Text.component(plugin.getConfig().getString(
+            sender.sendMessage(Text.component(config.getString(
                     "messages.status-inactive", "&7Сейчас нет активного аирдропа."
             )));
             return;
         }
         Location location = active.landing;
-        String message = plugin.getConfig().getString(
+        String message = config.getString(
                 "messages.status-active",
                 "&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
         );
         message = applyCoordinates(message, location).replace("%status%", getStatus());
-        sender.sendMessage(Text.component(plugin.getConfig().getString("messages.prefix", "")
+        sender.sendMessage(Text.component(config.getString("messages.prefix", "")
                 + message));
     }
 
