@@ -84,7 +84,7 @@ messages:
   disabled: "&cИвент «Тектонический разлом» отключён в razlom.yml."
   player-only: "&cЭту команду может выполнить только игрок."
   admin-only: "&cЭта команда доступна только администраторам."
-  loot-added: "&aПредмет &f%item% &aдобавлен в лут разлома с шансом &f%chance%%%&a."
+  loot-added: "&aПредмет &f%item% &aдобавлен в лут разлома с шансом &f%chance%&a%."
   loot-hold-item: "&cВозьмите предмет в основную руку."
   loot-menu-chance-up: "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%."
   loot-menu-chance-down: "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%."
