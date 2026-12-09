@@ -148,7 +148,7 @@ public final class AirDropManager {
                 return;
             }
 
-            Location landing = search.next(6);
+            Location landing = search.next(2);
             if (landing != null) {
                 locationSearchTask.cancel();
                 locationSearchTask = null;
@@ -307,7 +307,7 @@ public final class AirDropManager {
                 session.landing.clone().add(0.5, 0.3, 0.5), 1, 0.2, 0.2, 0.2, 0.0);
 
         broadcastSimple("messages.landed");
-        updateHologram(session);
+        updateHologram(session, session.capturePlayersNearby);
     }
 
     private TextDisplay spawnHologramLine(Location location, String text) {
@@ -350,11 +350,12 @@ public final class AirDropManager {
             boolean playerNearby = getPlayersInRadius(
                     session.landing, playerRadius, true
             ).stream().anyMatch(player -> player.getGameMode() == GameMode.SURVIVAL);
+            session.capturePlayersNearby = playerNearby;
 
             if (playerNearby && session.captureRemaining > 0) {
                 session.captureRemaining--;
             }
-            updateHologram(session);
+            updateHologram(session, playerNearby);
 
             if (session.captureRemaining <= 0) {
                 beginLoot(session);
@@ -363,21 +364,13 @@ public final class AirDropManager {
     }
 
     private boolean hasCapturePlayers(AirDropSession session) {
-        double radius = Math.max(1.0,
-                config.getDouble("protection.capture-player-radius", 10.0));
-        return getPlayersInRadius(session.landing, radius, true).stream()
-                .anyMatch(player -> player.getGameMode() == GameMode.SURVIVAL);
+        return session.capturePlayersNearby;
     }
 
-    private void updateHologram(AirDropSession session) {
+    private void updateHologram(AirDropSession session, boolean playerNearby) {
         if (session.hologramTimer == null || !session.hologramTimer.isValid()) {
             return;
         }
-
-        double radius = Math.max(1.0,
-                config.getDouble("protection.capture-player-radius", 10.0));
-        boolean playerNearby = getPlayersInRadius(session.landing, radius, true).stream()
-                .anyMatch(player -> player.getGameMode() == GameMode.SURVIVAL);
 
         String text;
         if (!playerNearby) {
@@ -1079,6 +1072,7 @@ public final class AirDropManager {
         private int descentTicks;
         private int ticksSinceLanding;
         private int captureRemaining;
+        private boolean capturePlayersNearby;
         private int lootBursts;
         private int selfDestructTicks;
         private int selfDestructRemaining;

@@ -28,9 +28,9 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -140,7 +140,7 @@ public final class RazlomManager {
         }
 
         if (search.validator == null) {
-            Location candidate = search.locationSearch.next(8);
+            Location candidate = search.locationSearch.next(2);
             if (candidate == null) {
                 if (search.locationSearch.isFinished()) {
                     advanceRiftCandidate(search);
@@ -158,7 +158,7 @@ public final class RazlomManager {
             return;
         }
 
-        search.validator.advance(worldGuard, search.world, 64);
+        search.validator.advance(worldGuard, 64);
         if (!search.validator.isFinished()) {
             return;
         }
@@ -302,14 +302,30 @@ public final class RazlomManager {
                 return;
             }
 
-            // Сначала постепенно подготавливаем геометрию, затем меняем блоки.
+            // Геометрия, очередь позиций и подготовка чанков идут отдельными
+            // пакетами, чтобы старт разлома не создавал пиковую нагрузку.
             if (!session.geometryReady) {
-                buildRiftGeometryBatch(session, 2);
-                if (session.geometryReady && session.generationQueue.isEmpty()) {
-                    cancel(session.generationTask);
-                    finish(session);
-                    broadcast("messages.start-failed", "");
+                buildRiftGeometryBatch(session, 1);
+                if (session.geometryReady) {
+                    initializeGenerationPreparation(session);
                 }
+                return;
+            }
+
+            if (!session.generationQueueReady) {
+                prepareGenerationQueueBatch(session, 1200);
+                return;
+            }
+
+            if (!session.chunksReady) {
+                loadGenerationChunksBatch(session, 1);
+                return;
+            }
+
+            if (session.generationQueue.isEmpty()) {
+                cancel(session.generationTask);
+                finish(session);
+                broadcast("messages.start-failed", "");
                 return;
             }
 
@@ -318,13 +334,21 @@ public final class RazlomManager {
                     && session.generationIndex < session.generationQueue.size()) {
                 BlockPos pos = session.generationQueue.get(session.generationIndex++);
                 Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
-                if (block.getType() == Material.BEDROCK) {
+                Material currentType = block.getType();
+                if (currentType == Material.BEDROCK) {
                     processed++;
                     continue;
                 }
 
-                Material ore = session.oreAt.get(pos);
-                if (ore != null && !block.getType().isAir() && block.getType().isSolid()) {
+                Material ore = null;
+                if (session.wallPositions.contains(pos)
+                        && random.nextDouble() * 100.0 < session.oreWallChance) {
+                    ore = random.nextDouble() * 100.0 < session.ancientDebrisChance
+                            ? Material.ANCIENT_DEBRIS
+                            : session.generationOres.get(random.nextInt(session.generationOres.size()));
+                }
+
+                if (ore != null && !currentType.isAir() && currentType.isSolid()) {
                     block.setType(ore, false);
                     session.unstableOres.add(block.getLocation());
                 } else {
@@ -338,6 +362,89 @@ public final class RazlomManager {
                 beginActive(session);
             }
         }, 1L, 1L);
+    }
+
+    private void initializeGenerationPreparation(Session session) {
+        session.generationQueue = new ArrayList<>();
+        session.generationLayerIterator = session.layers.descendingMap().values().iterator();
+        session.currentGenerationLayer = null;
+        session.currentGenerationLayerIndex = 0;
+        session.generationQueueReady = false;
+
+        session.oreWallChance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("rift.ore-wall-chance", 18.0)));
+        session.ancientDebrisChance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("rift.ancient-debris-chance", 2.0)));
+        List<Material> ores = new ArrayList<>();
+        for (String materialName : config.getStringList("rift.ore-materials")) {
+            Material material = Material.matchMaterial(materialName);
+            if (material != null && material.isBlock()) {
+                ores.add(material);
+            }
+        }
+        if (ores.isEmpty()) {
+            ores = List.of(Material.DEEPSLATE_DIAMOND_ORE,
+                    Material.DEEPSLATE_EMERALD_ORE, Material.DEEPSLATE_GOLD_ORE,
+                    Material.GILDED_BLACKSTONE);
+        }
+        session.generationOres = List.copyOf(ores);
+
+        session.chunksToForceLoad = new ArrayList<>(session.affectedChunks);
+        session.chunkLoadIndex = 0;
+        session.chunksReady = false;
+    }
+
+    private void prepareGenerationQueueBatch(Session session, int positionsPerTick) {
+        int remaining = Math.max(1, positionsPerTick);
+        while (remaining > 0) {
+            if (session.currentGenerationLayer == null
+                    || session.currentGenerationLayerIndex >= session.currentGenerationLayer.size()) {
+                if (!session.generationLayerIterator.hasNext()) {
+                    session.generationQueueReady = true;
+                    return;
+                }
+                session.currentGenerationLayer = session.generationLayerIterator.next();
+                session.currentGenerationLayerIndex = 0;
+                continue;
+            }
+
+            int count = Math.min(remaining,
+                    session.currentGenerationLayer.size() - session.currentGenerationLayerIndex);
+            int end = session.currentGenerationLayerIndex + count;
+            session.generationQueue.addAll(
+                    session.currentGenerationLayer.subList(session.currentGenerationLayerIndex, end));
+            session.currentGenerationLayerIndex = end;
+            remaining -= count;
+        }
+
+        if (session.currentGenerationLayer != null
+                && session.currentGenerationLayerIndex >= session.currentGenerationLayer.size()
+                && !session.generationLayerIterator.hasNext()) {
+            session.generationQueueReady = true;
+        }
+    }
+
+    private void loadGenerationChunksBatch(Session session, int chunksPerTick) {
+        int loaded = 0;
+        while (loaded < Math.max(1, chunksPerTick)
+                && session.chunkLoadIndex < session.chunksToForceLoad.size()) {
+            ChunkPos pos = session.chunksToForceLoad.get(session.chunkLoadIndex++);
+            Chunk chunk = session.center.getWorld().getChunkAt(pos.x(), pos.z());
+            boolean wasForceLoaded = chunk.isForceLoaded();
+            session.chunks.put(chunkKey(pos.x(), pos.z()),
+                    new ChunkState(chunk, wasForceLoaded));
+            if (!wasForceLoaded) {
+                chunk.setForceLoaded(true);
+            }
+            loaded++;
+        }
+        if (session.chunkLoadIndex >= session.chunksToForceLoad.size()) {
+            session.chunksReady = true;
+        }
+    }
+
+    private long chunkKey(int x, int z) {
+        return (((long) x) << 32) ^ (z & 0xffffffffL);
     }
 
     private void initializeRiftGeometry(Session session) {
@@ -404,53 +511,7 @@ public final class RazlomManager {
             return;
         }
 
-        finalizeRiftGeometry(session);
         session.geometryReady = true;
-    }
-
-    private void finalizeRiftGeometry(Session session) {
-        World world = session.center.getWorld();
-        session.generationQueue = new ArrayList<>();
-        for (List<BlockPos> layer : session.layers.descendingMap().values()) {
-            session.generationQueue.addAll(layer);
-        }
-
-        List<BlockPos> candidates = new ArrayList<>(session.wallPositions);
-        Collections.shuffle(candidates);
-        double wallChance = Math.max(0.0, Math.min(100.0,
-                config.getDouble("rift.ore-wall-chance", 18.0)));
-        int oreCount = (int) Math.round(candidates.size() * wallChance / 100.0);
-        double ancientChance = Math.max(0.0, Math.min(100.0,
-                config.getDouble("rift.ancient-debris-chance", 2.0)));
-        List<Material> ores = new ArrayList<>();
-        for (String materialName : config.getStringList("rift.ore-materials")) {
-            Material material = Material.matchMaterial(materialName);
-            if (material != null && material.isBlock()) {
-                ores.add(material);
-            }
-        }
-        if (ores.isEmpty()) {
-            ores = List.of(Material.DEEPSLATE_DIAMOND_ORE,
-                    Material.DEEPSLATE_EMERALD_ORE, Material.DEEPSLATE_GOLD_ORE,
-                    Material.GILDED_BLACKSTONE);
-        }
-
-        for (int index = 0; index < oreCount && index < candidates.size(); index++) {
-            BlockPos pos = candidates.get(index);
-            // Тип блока проверяется позже, когда позиция обрабатывается в очереди генерации.
-            // Это исключает тысячи дополнительных обращений к миру в одном тике.
-            Material ore = random.nextDouble() * 100.0 < ancientChance
-                    ? Material.ANCIENT_DEBRIS : ores.get(random.nextInt(ores.size()));
-            session.oreAt.put(pos, ore);
-        }
-
-        // Чанки собраны при подготовке геометрии — здесь обходим только уникальные чанки.
-        for (ChunkPos pos : session.affectedChunks) {
-            long key = (((long) pos.x()) << 32) ^ (pos.z() & 0xffffffffL);
-            Chunk chunk = world.getChunkAt(pos.x(), pos.z());
-            session.chunks.put(key, new ChunkState(chunk, chunk.isForceLoaded()));
-            chunk.setForceLoaded(true);
-        }
     }
 
     private void spawnRiftSpiders(Session session) {
@@ -559,12 +620,11 @@ public final class RazlomManager {
         session.collapseTicks = 0;
         session.collapseTotalTicks = Math.max(20,
                 config.getInt("collapse.duration-seconds", 15) * 20);
-        session.sortedLayers = new ArrayList<>(session.layers.keySet());
-        Collections.sort(session.sortedLayers);
         session.collapseQueue = new ArrayList<>();
-        for (int y : session.sortedLayers) {
-            session.collapseQueue.addAll(session.layers.getOrDefault(y, List.of()));
-        }
+        session.collapseLayerIterator = session.layers.values().iterator();
+        session.currentCollapseLayer = null;
+        session.currentCollapseLayerIndex = 0;
+        session.collapseQueueReady = false;
         session.collapseBlockIndex = 0;
         updateBossBar(session);
 
@@ -574,6 +634,13 @@ public final class RazlomManager {
             if (active != session || session.phase != Phase.COLLAPSING) {
                 cancel(session.collapseTask);
                 return;
+            }
+
+            if (!session.collapseQueueReady) {
+                buildCollapseQueueBatch(session, 1200);
+                if (!session.collapseQueueReady) {
+                    return;
+                }
             }
 
             session.collapseTicks++;
@@ -598,6 +665,36 @@ public final class RazlomManager {
                 finish(session);
             }
         }, 1L, 1L);
+    }
+
+    private void buildCollapseQueueBatch(Session session, int positionsPerTick) {
+        int remaining = Math.max(1, positionsPerTick);
+        while (remaining > 0) {
+            if (session.currentCollapseLayer == null
+                    || session.currentCollapseLayerIndex >= session.currentCollapseLayer.size()) {
+                if (!session.collapseLayerIterator.hasNext()) {
+                    session.collapseQueueReady = true;
+                    return;
+                }
+                session.currentCollapseLayer = session.collapseLayerIterator.next();
+                session.currentCollapseLayerIndex = 0;
+                continue;
+            }
+
+            int count = Math.min(remaining,
+                    session.currentCollapseLayer.size() - session.currentCollapseLayerIndex);
+            int end = session.currentCollapseLayerIndex + count;
+            session.collapseQueue.addAll(
+                    session.currentCollapseLayer.subList(session.currentCollapseLayerIndex, end));
+            session.currentCollapseLayerIndex = end;
+            remaining -= count;
+        }
+
+        if (session.currentCollapseLayer != null
+                && session.currentCollapseLayerIndex >= session.currentCollapseLayer.size()
+                && !session.collapseLayerIterator.hasNext()) {
+            session.collapseQueueReady = true;
+        }
     }
 
     private void finish(Session session) {
@@ -859,63 +956,105 @@ public final class RazlomManager {
      * выполняет ограниченным пакетом. Так проверка длинной полосы не занимает целый тик.
      */
     private static final class RiftFootprintValidator {
-        private final List<BlockPos> checks = new ArrayList<>();
-        private int index;
+        private final World world;
+        private final Location center;
+        private final List<Double> headings;
+        private final int width;
+        private final int minimumY;
+
+        private int stepIndex;
+        private int laneIndex;
+        private int currentSurfaceY;
+        private int currentBlockX;
+        private int currentBlockZ;
+        private int nextCheckY;
+        private int lastCheckedY = Integer.MIN_VALUE;
+        private boolean laneInitialized;
         private boolean valid = true;
         private boolean finished;
 
         private RiftFootprintValidator(World world, Location center,
                                        List<Double> headings, int width, int minimumY) {
-            double centerX = center.getX();
-            double centerZ = center.getZ();
-            for (int step = 0; step < headings.size(); step++) {
-                double angle = headings.get(step);
-                int x = (int) Math.round(centerX + Math.cos(angle) * step);
-                int z = (int) Math.round(centerZ + Math.sin(angle) * step);
-                int surfaceY = world.getHighestBlockYAt(x, z);
-                if (surfaceY <= minimumY
-                        || world.getBiome(x, surfaceY, z).name().contains("OCEAN")) {
-                    valid = false;
-                    finished = true;
-                    return;
-                }
+            this.world = world;
+            this.center = center.clone();
+            this.headings = headings;
+            this.width = width;
+            this.minimumY = minimumY;
+            this.finished = headings.isEmpty();
+        }
 
-                for (int lane = 0; lane < width; lane++) {
-                    double offset = lane - (width - 1) / 2.0;
-                    int blockX = x + (int) Math.round(-Math.sin(angle) * offset);
-                    int blockZ = z + (int) Math.round(Math.cos(angle) * offset);
-                    Location surface = new Location(world, blockX + 0.5,
-                            surfaceY + 1.0, blockZ + 0.5);
-                    if (!world.getWorldBorder().isInside(surface)
-                            || world.getBiome(blockX, surfaceY, blockZ).name().contains("OCEAN")) {
+        private void advance(WorldGuardHook worldGuard, int checksPerTick) {
+            int remaining = Math.max(1, checksPerTick);
+            while (!finished && remaining > 0) {
+                if (!laneInitialized) {
+                    if (stepIndex >= headings.size()) {
+                        finished = true;
+                        break;
+                    }
+
+                    double angle = headings.get(stepIndex);
+                    int x = (int) Math.round(center.getX() + Math.cos(angle) * stepIndex);
+                    int z = (int) Math.round(center.getZ() + Math.sin(angle) * stepIndex);
+                    currentSurfaceY = world.getHighestBlockYAt(x, z);
+                    if (currentSurfaceY <= minimumY
+                            || world.getBiome(x, currentSurfaceY, z).name().contains("OCEAN")) {
                         valid = false;
                         finished = true;
                         return;
                     }
 
-                    for (int checkY = minimumY; checkY <= surfaceY; checkY += 8) {
-                        checks.add(new BlockPos(blockX, checkY, blockZ));
+                    double offset = laneIndex - (width - 1) / 2.0;
+                    currentBlockX = x + (int) Math.round(-Math.sin(angle) * offset);
+                    currentBlockZ = z + (int) Math.round(Math.cos(angle) * offset);
+                    Location surface = new Location(world, currentBlockX + 0.5,
+                            currentSurfaceY + 1.0, currentBlockZ + 0.5);
+                    if (!world.getWorldBorder().isInside(surface)
+                            || world.getBiome(currentBlockX, currentSurfaceY, currentBlockZ)
+                            .name().contains("OCEAN")) {
+                        valid = false;
+                        finished = true;
+                        return;
                     }
-                    checks.add(new BlockPos(blockX, surfaceY, blockZ));
-                }
-            }
-            finished = checks.isEmpty();
-        }
 
-        private void advance(WorldGuardHook worldGuard, World world, int checksPerTick) {
-            if (finished) {
-                return;
-            }
-            int end = Math.min(checks.size(), index + Math.max(1, checksPerTick));
-            while (index < end) {
-                BlockPos pos = checks.get(index++);
-                if (worldGuard.isProtected(new Location(world, pos.x(), pos.y(), pos.z()))) {
-                    valid = false;
-                    finished = true;
-                    return;
+                    nextCheckY = minimumY;
+                    lastCheckedY = Integer.MIN_VALUE;
+                    laneInitialized = true;
+                }
+
+                if (nextCheckY <= currentSurfaceY) {
+                    if (worldGuard.isProtected(
+                            new Location(world, currentBlockX, nextCheckY, currentBlockZ))) {
+                        valid = false;
+                        finished = true;
+                        return;
+                    }
+                    lastCheckedY = nextCheckY;
+                    nextCheckY += 8;
+                    remaining--;
+                    continue;
+                }
+
+                if (lastCheckedY != currentSurfaceY) {
+                    if (worldGuard.isProtected(
+                            new Location(world, currentBlockX, currentSurfaceY, currentBlockZ))) {
+                        valid = false;
+                        finished = true;
+                        return;
+                    }
+                    lastCheckedY = currentSurfaceY;
+                    remaining--;
+                    continue;
+                }
+
+                laneInitialized = false;
+                laneIndex++;
+                if (laneIndex >= width) {
+                    laneIndex = 0;
+                    stepIndex++;
                 }
             }
-            if (index >= checks.size()) {
+
+            if (!finished && stepIndex >= headings.size() && !laneInitialized) {
                 finished = true;
             }
         }
@@ -964,15 +1103,27 @@ public final class RazlomManager {
         private final List<Integer> riftSurfaceHeights = new ArrayList<>();
         private final List<Spider> riftSpiders = new ArrayList<>();
         private List<BlockPos> generationQueue = List.of();
+        private Iterator<List<BlockPos>> generationLayerIterator;
+        private List<BlockPos> currentGenerationLayer;
+        private int currentGenerationLayerIndex;
+        private boolean generationQueueReady;
+        private List<ChunkPos> chunksToForceLoad = List.of();
+        private int chunkLoadIndex;
+        private boolean chunksReady;
+        private double oreWallChance;
+        private double ancientDebrisChance;
+        private List<Material> generationOres = List.of();
         private int generationIndex;
-        private final Map<BlockPos, Material> oreAt = new HashMap<>();
         private final Set<Location> unstableOres = new HashSet<>();
         private final Map<Long, ChunkState> chunks = new HashMap<>();
         private boolean collapseWarned;
         private int collapseTicks;
         private int collapseTotalTicks;
         private int collapseLayerIndex;
-        private List<Integer> sortedLayers = List.of();
+        private Iterator<List<BlockPos>> collapseLayerIterator;
+        private List<BlockPos> currentCollapseLayer;
+        private int currentCollapseLayerIndex;
+        private boolean collapseQueueReady;
         private final Set<BlockPos> wallPositions = new HashSet<>();
         private final Set<ChunkPos> affectedChunks = new HashSet<>();
         private int geometryStep;
