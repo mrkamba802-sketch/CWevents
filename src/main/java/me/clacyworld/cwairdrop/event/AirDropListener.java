@@ -163,7 +163,9 @@ public final class AirDropListener implements Listener {
         if (!(event.getPlayer() instanceof Player player)) {
             return;
         }
-        if (event.getInventory().getHolder() instanceof LootMenuHolder) {
+        // Личный инвентарь игрока (E) и его сетка крафта должны работать в зоне.
+        if (event.getInventory().getType() == InventoryType.CRAFTING
+                || event.getInventory().getHolder() instanceof LootMenuHolder) {
             return;
         }
 
