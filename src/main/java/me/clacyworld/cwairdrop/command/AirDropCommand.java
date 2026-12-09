@@ -55,7 +55,17 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
                 } else if (event.equals("razlom")) {
                     razlomManager.startManual();
                 } else {
-                    airDropManagers.get(event).startManual();
+                    AirDropManager selectedManager = airDropManagers.get(event);
+                    boolean anotherAirdropIsActive = airDropManagers.entrySet().stream()
+                            .anyMatch(entry -> !entry.getKey().equals(event)
+                                    && entry.getValue().hasActiveEvent());
+                    if (anotherAirdropIsActive) {
+                        sendEventMessage(sender, selectedManager.getConfig(),
+                                "messages.other-airdrop-running",
+                                "&cДругой тип аирдропа уже активен.");
+                    } else {
+                        selectedManager.startManual();
+                    }
                 }
             }
             case "tp" -> {
