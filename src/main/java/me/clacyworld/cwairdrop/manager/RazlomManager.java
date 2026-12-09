@@ -1,0 +1,648 @@
+package me.clacyworld.cwairdrop.manager;
+
+import me.clacyworld.cwairdrop.loot.LootTable;
+import me.clacyworld.cwairdrop.util.Text;
+import me.clacyworld.cwairdrop.util.WorldEventLocationFinder;
+import me.clacyworld.cwairdrop.util.WorldGuardHook;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Objects;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * Мировой ивент «Тектонический разлом».
+ * Изменение блоков выполняется пакетами на основном потоке сервера.
+ */
+public final class RazlomManager {
+
+    private final JavaPlugin plugin;
+    private final WorldGuardHook worldGuard;
+    private final org.bukkit.configuration.file.FileConfiguration config;
+    private final LootTable lootTable;
+    private final Random random = new Random();
+    private final BossBar bossBar = Bukkit.createBossBar("", BarColor.RED, BarStyle.SOLID);
+    private Session active;
+
+    public RazlomManager(JavaPlugin plugin, WorldGuardHook worldGuard,
+                         org.bukkit.configuration.file.FileConfiguration config,
+                         LootTable lootTable) {
+        this.plugin = plugin;
+        this.worldGuard = worldGuard;
+        this.config = config;
+        this.lootTable = lootTable;
+        scheduleAutomaticStarts();
+    }
+
+    private void scheduleAutomaticStarts() {
+        if (!config.getBoolean("enabled", true) || !config.getBoolean("auto.enabled", true)) {
+            return;
+        }
+        long intervalHours = Math.max(1L, config.getLong("auto.interval-hours", 12L));
+        long delaySeconds = Math.max(0L, config.getLong("auto.start-delay-seconds", intervalHours * 3600L));
+        long intervalTicks = intervalHours * 3600L * 20L;
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (active == null) {
+                startEvent(true);
+            }
+        }, delaySeconds * 20L, intervalTicks);
+    }
+
+    public boolean startManual() {
+        return startEvent(false);
+    }
+
+    private boolean startEvent(boolean automatic) {
+        if (active != null) {
+            if (!automatic) {
+                broadcast("messages.already-running", "");
+            }
+            return false;
+        }
+        if (!config.getBoolean("enabled", true)) {
+            if (!automatic) {
+                Bukkit.broadcast(Text.component(config.getString("messages.prefix", "")
+                        + "&cИвент «Тектонический разлом» отключён в razlom.yml."));
+            }
+            return false;
+        }
+
+        // Для всех ивентов используется только мир с точным именем world.
+        World world = Bukkit.getWorld("world");
+        if (world == null) {
+            plugin.getLogger().severe("Мир 'world' не загружен. Разлом не будет запущен.");
+            broadcast("messages.start-failed", "");
+            return false;
+        }
+
+        Location spawn = world.getSpawnLocation();
+        Location center = WorldEventLocationFinder.findSurface(
+                world, worldGuard,
+                spawn.getX(), spawn.getZ(),
+                Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0)),
+                Math.max(100, config.getInt("spawn.max-attempts", 1600))
+        );
+        if (center == null) {
+            broadcast("messages.start-failed", "");
+            plugin.getLogger().warning("Не найдена безопасная точка разлома в мире world вне WorldGuard-регионов.");
+            return false;
+        }
+
+        int warningSeconds = Math.max(1, config.getInt("precursor.warning-seconds", 120));
+        Session session = new Session(center, warningSeconds);
+        active = session;
+
+        String startMessage = config.getString("messages.start",
+                "&cОбнаружена тектоническая активность! Эпицентр: &e%x%, %y%, %z%&c. Разлом откроется через &e%seconds% сек.");
+        startMessage = coordinates(startMessage, center)
+                .replace("%seconds%", Integer.toString(warningSeconds));
+        broadcastRaw(config.getString("messages.prefix", "") + startMessage);
+        plugin.getLogger().info((automatic ? "Автоматический" : "Ручной")
+                + " разлом отмечен в world: " + center.getBlockX() + " "
+                + center.getBlockY() + " " + center.getBlockZ());
+
+        updateBossBar(session);
+        session.warningTask = Bukkit.getScheduler().runTaskTimer(plugin,
+                () -> tickWarning(session), 20L, 20L);
+        return true;
+    }
+
+    private void tickWarning(Session session) {
+        if (active != session || session.phase != Phase.WARNING) {
+            cancel(session.warningTask);
+            return;
+        }
+
+        int elapsed = session.warningTotal - session.warningRemaining;
+        int pulseInterval = Math.max(1, config.getInt("precursor.pulse-interval-seconds", 15));
+        if (elapsed > 0 && elapsed % pulseInterval == 0) {
+            sendTectonicPulse(session, elapsed);
+        }
+
+        session.warningRemaining--;
+        updateBossBar(session);
+        if (session.warningRemaining <= 0) {
+            cancel(session.warningTask);
+            beginGeneration(session);
+        }
+    }
+
+    private void sendTectonicPulse(Session session, int elapsedSeconds) {
+        double radius = Math.max(1.0, config.getDouble("precursor.effect-radius", 150.0));
+        double radiusSquared = radius * radius;
+        int nauseaInterval = Math.max(1, config.getInt("precursor.nausea-interval-seconds", 40));
+        int nauseaDuration = Math.max(1, config.getInt("precursor.nausea-duration-seconds", 3)) * 20;
+        double upwardVelocity = Math.max(0.0, config.getDouble("precursor.upward-velocity", 0.18));
+        double shakeChance = Math.max(0.0, Math.min(1.0,
+                config.getDouble("precursor.random-camera-shake-chance", 0.35)));
+
+        for (Player player : session.center.getWorld().getPlayers()) {
+            if (player.getLocation().distanceSquared(session.center) > radiusSquared) {
+                continue;
+            }
+
+            player.playSound(player.getLocation(), Sound.ENTITY_WARDEN_DIG,
+                    (float) config.getDouble("precursor.warden-sound-volume", 0.8), 0.72f);
+            player.playSound(player.getLocation(), Sound.BLOCK_GRAVEL_BREAK,
+                    (float) config.getDouble("precursor.gravel-sound-volume", 0.9), 0.85f);
+
+            if (elapsedSeconds % nauseaInterval < pulseInterval) {
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.NAUSEA, nauseaDuration, 0, true, false, true
+                ));
+            }
+            if (random.nextDouble() < shakeChance) {
+                Vector velocity = player.getVelocity();
+                velocity.setY(Math.max(velocity.getY(), 0.0) + upwardVelocity);
+                player.setVelocity(velocity);
+            }
+        }
+    }
+
+    private void beginGeneration(Session session) {
+        if (active != session) {
+            return;
+        }
+        session.phase = Phase.GENERATING;
+        buildRiftGeometry(session);
+        if (session.generationQueue.isEmpty()) {
+            finish(session);
+            broadcast("messages.start-failed", "");
+            return;
+        }
+
+        int blocksPerTick = Math.max(1, config.getInt("rift.blocks-per-tick", 400));
+        session.generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (active != session || session.phase != Phase.GENERATING) {
+                cancel(session.generationTask);
+                return;
+            }
+
+            int processed = 0;
+            while (processed < blocksPerTick && session.generationIndex < session.generationQueue.size()) {
+                BlockPos pos = session.generationQueue.get(session.generationIndex++);
+                Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
+                if (block.getType() == Material.BEDROCK) {
+                    processed++;
+                    continue;
+                }
+
+                Material ore = session.oreAt.get(pos);
+                if (ore != null && !block.getType().isAir() && block.getType().isSolid()) {
+                    block.setType(ore, false);
+                    session.unstableOres.add(block.getLocation());
+                } else {
+                    block.setType(Material.AIR, false);
+                }
+                processed++;
+            }
+
+            if (session.generationIndex >= session.generationQueue.size()) {
+                cancel(session.generationTask);
+                beginActive(session);
+            }
+        }, 1L, 1L);
+    }
+
+    private void buildRiftGeometry(Session session) {
+        World world = session.center.getWorld();
+        int length = Math.max(10, Math.min(100, config.getInt("rift.length", 45)));
+        int widthMin = Math.max(1, config.getInt("rift.width-min", 3));
+        int widthMax = Math.max(widthMin, config.getInt("rift.width-max", 5));
+        int topWidth = widthMin + random.nextInt(widthMax - widthMin + 1);
+        int bottomWidth = Math.max(1, topWidth - 2);
+        int minimumY = Math.max(world.getMinHeight(), config.getInt("rift.minimum-y", -50));
+
+        double angle = random.nextDouble() * Math.PI * 2.0;
+        double curve = (random.nextDouble() - 0.5) * 0.035;
+        double centerX = session.center.getX();
+        double centerZ = session.center.getZ();
+        Set<BlockPos> walls = new HashSet<>();
+
+        for (int step = 0; step < length; step++) {
+            angle += curve + (random.nextDouble() - 0.5) * 0.025;
+            int x = (int) Math.round(centerX + Math.cos(angle) * step);
+            int z = (int) Math.round(centerZ + Math.sin(angle) * step);
+            int surfaceY = world.getHighestBlockYAt(x, z);
+            if (surfaceY <= minimumY) {
+                continue;
+            }
+
+            int height = Math.max(1, surfaceY - minimumY);
+            for (int y = minimumY; y <= surfaceY; y++) {
+                double depthRatio = (surfaceY - y) / (double) height;
+                int width = (int) Math.round(topWidth - (topWidth - bottomWidth) * depthRatio);
+                width = Math.max(1, width);
+                double perpendicularX = -Math.sin(angle);
+                double perpendicularZ = Math.cos(angle);
+
+                for (int index = 0; index < width; index++) {
+                    double offset = index - (width - 1) / 2.0;
+                    int blockX = x + (int) Math.round(perpendicularX * offset);
+                    int blockZ = z + (int) Math.round(perpendicularZ * offset);
+                    BlockPos pos = new BlockPos(blockX, y, blockZ);
+                    session.layers.computeIfAbsent(y, ignored -> new ArrayList<>()).add(pos);
+                    if (index == 0 || index == width - 1 || y == minimumY) {
+                        walls.add(pos);
+                    }
+                }
+            }
+        }
+
+        session.generationQueue = new ArrayList<>();
+        for (List<BlockPos> layer : session.layers.descendingMap().values()) {
+            session.generationQueue.addAll(layer);
+        }
+
+        List<BlockPos> candidates = new ArrayList<>(walls);
+        Collections.shuffle(candidates);
+        double wallChance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("rift.ore-wall-chance", 25.0)));
+        int oreCount = (int) Math.round(candidates.size() * wallChance / 100.0);
+        double ancientChance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("rift.ancient-debris-chance", 2.0)));
+        List<Material> ores = new ArrayList<>();
+        for (String materialName : config.getStringList("rift.ore-materials")) {
+            Material material = Material.matchMaterial(materialName);
+            if (material != null && material.isBlock()) {
+                ores.add(material);
+            }
+        }
+        if (ores.isEmpty()) {
+            ores = List.of(Material.DEEPSLATE_DIAMOND_ORE,
+                    Material.DEEPSLATE_EMERALD_ORE, Material.DEEPSLATE_GOLD_ORE,
+                    Material.GILDED_BLACKSTONE);
+        }
+
+        for (int index = 0; index < oreCount && index < candidates.size(); index++) {
+            BlockPos pos = candidates.get(index);
+            Material existing = world.getBlockAt(pos.x(), pos.y(), pos.z()).getType();
+            if (existing.isAir() || existing == Material.BEDROCK || !existing.isSolid()) {
+                continue;
+            }
+            Material ore = random.nextDouble() * 100.0 < ancientChance
+                    ? Material.ANCIENT_DEBRIS : ores.get(random.nextInt(ores.size()));
+            session.oreAt.put(pos, ore);
+        }
+
+        // Фиксируем исходное состояние force-loaded для каждого затронутого чанка.
+        for (List<BlockPos> layer : session.layers.values()) {
+            for (BlockPos pos : layer) {
+                int chunkX = pos.x() >> 4;
+                int chunkZ = pos.z() >> 4;
+                long key = (((long) chunkX) << 32) ^ (chunkZ & 0xffffffffL);
+                if (session.chunks.containsKey(key)) {
+                    continue;
+                }
+                Chunk chunk = world.getChunkAt(chunkX, chunkZ);
+                session.chunks.put(key, new ChunkState(chunk, chunk.isForceLoaded()));
+                chunk.setForceLoaded(true);
+            }
+        }
+    }
+
+    private void beginActive(Session session) {
+        if (active != session) {
+            return;
+        }
+        session.phase = Phase.ACTIVE;
+        session.activeRemaining = Math.max(60,
+                plugin.getConfig().getInt("razlom.lifetime-seconds", 3600));
+        broadcast("messages.opened", "");
+        updateBossBar(session);
+        session.activeTask = Bukkit.getScheduler().runTaskTimer(plugin,
+                () -> tickActive(session), 20L, 20L);
+    }
+
+    private void tickActive(Session session) {
+        if (active != session || session.phase != Phase.ACTIVE) {
+            cancel(session.activeTask);
+            return;
+        }
+        session.activeRemaining--;
+        int warning = Math.max(1, config.getInt("collapse.warning-seconds", 60));
+        if (!session.collapseWarned && session.activeRemaining <= warning) {
+            session.collapseWarned = true;
+            String message = config.getString("collapse.warning-message",
+                    "&cРазлом начинает схлопываться! Выбирайтесь на поверхность!");
+            broadcastRaw(config.getString("messages.prefix", "") + message);
+        }
+        updateBossBar(session);
+        if (session.activeRemaining <= 0) {
+            cancel(session.activeTask);
+            beginCollapse(session);
+        }
+    }
+
+    private void beginCollapse(Session session) {
+        if (active != session) {
+            return;
+        }
+        session.phase = Phase.COLLAPSING;
+        session.collapseTicks = 0;
+        session.collapseTotalTicks = Math.max(20,
+                config.getInt("collapse.duration-seconds", 15) * 20);
+        session.sortedLayers = new ArrayList<>(session.layers.keySet());
+        Collections.sort(session.sortedLayers);
+        updateBossBar(session);
+
+        session.collapseTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (active != session || session.phase != Phase.COLLAPSING) {
+                cancel(session.collapseTask);
+                return;
+            }
+
+            session.collapseTicks++;
+            int targetLayer = (int) Math.floor(
+                    session.collapseTicks / (double) session.collapseTotalTicks
+                            * session.sortedLayers.size()
+            );
+            while (session.collapseLayerIndex < targetLayer
+                    && session.collapseLayerIndex < session.sortedLayers.size()) {
+                int y = session.sortedLayers.get(session.collapseLayerIndex++);
+                Material fill = y < 0 ? Material.DEEPSLATE : Material.STONE;
+                for (BlockPos pos : session.layers.getOrDefault(y, List.of())) {
+                    Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
+                    if (block.getType() != Material.BEDROCK) {
+                        block.setType(fill, false);
+                    }
+                    session.unstableOres.remove(block.getLocation());
+                }
+            }
+
+            updateBossBar(session);
+            if (session.collapseLayerIndex >= session.sortedLayers.size()
+                    || session.collapseTicks >= session.collapseTotalTicks) {
+                // На последнем тике гарантируем обработку всех оставшихся слоёв.
+                while (session.collapseLayerIndex < session.sortedLayers.size()) {
+                    int y = session.sortedLayers.get(session.collapseLayerIndex++);
+                    Material fill = y < 0 ? Material.DEEPSLATE : Material.STONE;
+                    for (BlockPos pos : session.layers.getOrDefault(y, List.of())) {
+                        Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
+                        if (block.getType() != Material.BEDROCK) {
+                            block.setType(fill, false);
+                        }
+                        session.unstableOres.remove(block.getLocation());
+                    }
+                }
+                cancel(session.collapseTask);
+                finish(session);
+            }
+        }, 1L, 1L);
+    }
+
+    private void finish(Session session) {
+        if (active != session) {
+            return;
+        }
+        cancel(session.warningTask);
+        cancel(session.generationTask);
+        cancel(session.activeTask);
+        cancel(session.collapseTask);
+        for (Location ore : new ArrayList<>(session.unstableOres)) {
+            session.unstableOres.remove(ore);
+        }
+        for (ChunkState state : session.chunks.values()) {
+            try {
+                if (state.chunk().isForceLoaded() != state.wasForceLoaded()) {
+                    state.chunk().setForceLoaded(state.wasForceLoaded());
+                }
+            } catch (RuntimeException exception) {
+                plugin.getLogger().warning("Не удалось восстановить force-loaded чанк разлома: "
+                        + exception.getMessage());
+            }
+        }
+        bossBar.removeAll();
+        bossBar.setVisible(false);
+        active = null;
+        broadcast("messages.finished", "");
+    }
+
+    private void updateBossBar(Session session) {
+        if (active != session) {
+            return;
+        }
+        long remaining;
+        String titleTemplate;
+        double progress;
+        if (session.phase == Phase.WARNING) {
+            remaining = session.warningRemaining;
+            titleTemplate = config.getString("bossbar.title",
+                    "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%");
+            progress = session.warningRemaining / (double) Math.max(1, session.warningTotal);
+        } else if (session.phase == Phase.ACTIVE) {
+            remaining = session.activeRemaining;
+            titleTemplate = config.getString("bossbar.title",
+                    "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%");
+            progress = session.activeRemaining / (double) Math.max(1,
+                    plugin.getConfig().getInt("razlom.lifetime-seconds", 3600));
+        } else if (session.phase == Phase.COLLAPSING) {
+            remaining = Math.max(0, (session.collapseTotalTicks - session.collapseTicks) / 20);
+            titleTemplate = config.getString("bossbar.warning-title",
+                    "&c&lРАЗЛОМ СХЛОПЫВАЕТСЯ &8| &fX: %x% Z: %z% &8| &e%time%");
+            progress = 1.0 - session.collapseTicks / (double) Math.max(1, session.collapseTotalTicks);
+        } else {
+            remaining = 0;
+            titleTemplate = config.getString("bossbar.title",
+                    "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &eОткрывается...");
+            progress = 1.0;
+        }
+
+        String title = coordinates(titleTemplate, session.center)
+                .replace("%time%", formatTime(remaining));
+        bossBar.setTitle(Text.legacy(title));
+        bossBar.setProgress(Math.max(0.0, Math.min(1.0, progress)));
+        for (Player player : session.center.getWorld().getPlayers()) {
+            if (!bossBar.getPlayers().contains(player)) {
+                bossBar.addPlayer(player);
+            }
+        }
+        for (Player player : new ArrayList<>(bossBar.getPlayers())) {
+            if (!player.isOnline() || !Objects.equals(player.getWorld(), session.center.getWorld())) {
+                bossBar.removePlayer(player);
+            }
+        }
+        bossBar.setVisible(true);
+    }
+
+    public boolean isInsideQuarantine(Location location) {
+        if (active == null || location == null || location.getWorld() == null
+                || active.phase == Phase.WARNING || active.phase == Phase.GENERATING
+                || !Objects.equals(location.getWorld(), active.center.getWorld())) {
+            return false;
+        }
+        double radius = Math.max(1.0, config.getDouble("quarantine.radius", 125.0));
+        return location.distanceSquared(active.center) <= radius * radius;
+    }
+
+    public boolean isProtectedPlayerAction(Player player, Location location) {
+        if (player == null || !isInsideQuarantine(location)) {
+            return false;
+        }
+        String permission = config.getString("quarantine.bypass-permission", "cwairdrop.bypass");
+        return permission == null || permission.isBlank() || !player.hasPermission(permission);
+    }
+
+    public boolean hasActiveEvent() {
+        return active != null;
+    }
+
+    public boolean hasQuarantineActive() {
+        return active != null && active.phase != Phase.WARNING && active.phase != Phase.GENERATING;
+    }
+
+    public Location getCenter() {
+        return active == null ? null : active.center.clone();
+    }
+
+    public LootTable getLootTable() {
+        return lootTable;
+    }
+
+    public boolean teleportToCenter(Player player) {
+        if (active == null || player == null) {
+            return false;
+        }
+        player.teleport(active.center.clone().add(0.5, 2.0, 0.5));
+        return true;
+    }
+
+    public String getStatus() {
+        if (active == null) return "неактивен";
+        return switch (active.phase) {
+            case WARNING -> "предвестники: " + active.warningRemaining + " сек.";
+            case GENERATING -> "генерация разлома";
+            case ACTIVE -> "карантин: " + formatTime(active.activeRemaining);
+            case COLLAPSING -> "схлопывание";
+        };
+    }
+
+    public void sendStatus(org.bukkit.command.CommandSender sender) {
+        if (active == null) {
+            sender.sendMessage(Text.component(config.getString("messages.prefix", "")
+                    + config.getString("messages.no-event", "&cСейчас нет активного разлома.")));
+            return;
+        }
+        sender.sendMessage(Text.component(config.getString("messages.prefix", "")
+                + "&fРазлом: &e" + active.center.getBlockX() + ", "
+                + active.center.getBlockY() + ", " + active.center.getBlockZ()
+                + " &7| &e" + getStatus()));
+    }
+
+    public void shutdown() {
+        if (active != null) {
+            Session session = active;
+            // При выключении плагина оставляем мир в консистентном состоянии и закрываем трещину.
+            for (Map.Entry<Integer, List<BlockPos>> layer : session.layers.entrySet()) {
+                Material fill = layer.getKey() < 0 ? Material.DEEPSLATE : Material.STONE;
+                for (BlockPos pos : layer.getValue()) {
+                    Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
+                    if (block.getType() != Material.BEDROCK) {
+                        block.setType(fill, false);
+                    }
+                }
+            }
+            finish(session);
+        }
+    }
+
+    private void broadcast(String path, String token) {
+        String message = config.getString(path, "");
+        if (!token.isEmpty()) {
+            message = message.replace("%token%", token);
+        }
+        broadcastRaw(config.getString("messages.prefix", "") + message);
+    }
+
+    private void broadcastRaw(String message) {
+        Bukkit.broadcast(Text.component(message));
+    }
+
+    private String coordinates(String message, Location location) {
+        return message.replace("%x%", Integer.toString(location.getBlockX()))
+                .replace("%y%", Integer.toString(location.getBlockY()))
+                .replace("%z%", Integer.toString(location.getBlockZ()));
+    }
+
+    private String formatTime(long seconds) {
+        long safe = Math.max(0, seconds);
+        long hours = safe / 3600;
+        long minutes = (safe % 3600) / 60;
+        long remainder = safe % 60;
+        return hours > 0
+                ? String.format("%02d:%02d:%02d", hours, minutes, remainder)
+                : String.format("%02d:%02d", minutes, remainder);
+    }
+
+    private void cancel(BukkitTask task) {
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    private enum Phase {
+        WARNING,
+        GENERATING,
+        ACTIVE,
+        COLLAPSING
+    }
+
+    private record BlockPos(int x, int y, int z) {
+    }
+
+    private record ChunkState(Chunk chunk, boolean wasForceLoaded) {
+    }
+
+    private static final class Session {
+        private final Location center;
+        private final int warningTotal;
+        private int warningRemaining;
+        private int activeRemaining;
+        private Phase phase = Phase.WARNING;
+        private BukkitTask warningTask;
+        private BukkitTask generationTask;
+        private BukkitTask activeTask;
+        private BukkitTask collapseTask;
+        private final NavigableMap<Integer, List<BlockPos>> layers = new TreeMap<>();
+        private List<BlockPos> generationQueue = List.of();
+        private int generationIndex;
+        private final Map<BlockPos, Material> oreAt = new HashMap<>();
+        private final Set<Location> unstableOres = new HashSet<>();
+        private final Map<Long, ChunkState> chunks = new HashMap<>();
+        private boolean collapseWarned;
+        private int collapseTicks;
+        private int collapseTotalTicks;
+        private int collapseLayerIndex;
+        private List<Integer> sortedLayers = List.of();
+
+        private Session(Location center, int warningSeconds) {
+            this.center = center.clone();
+            this.warningTotal = warningSeconds;
+            this.warningRemaining = warningSeconds;
+        }
+    }
+}
