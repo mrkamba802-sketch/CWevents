@@ -427,14 +427,18 @@ public final class AirDropManager {
             }
         }
 
-        int spawnedThisWave = 0;
+        List<Location> spawnLocations = new ArrayList<>();
         for (int index = 0; index < 2; index++) {
             Location spawn = findGuardSpawn(session, index);
             if (spawn == null) {
-                plugin.getLogger().warning("Не удалось найти безопасное место для защитника аирдропа.");
-                continue;
+                plugin.getLogger().warning("Не удалось найти обе безопасные точки для защитников аирдропа; волна пропущена.");
+                return;
             }
+            spawnLocations.add(spawn);
+        }
 
+        for (int index = 0; index < spawnLocations.size(); index++) {
+            Location spawn = spawnLocations.get(index);
             LivingEntity guard;
             if ("airdrop2".equals(eventId)) {
                 Skeleton skeleton = session.world().spawn(spawn, Skeleton.class);
@@ -446,8 +450,6 @@ public final class AirDropManager {
                 guard = skeleton;
             } else if ("airdrop3".equals(eventId)) {
                 Drowned drowned = session.world().spawn(spawn, Drowned.class);
-                // Оба держат трезубцы. Первый появляется дальше и начинает с бросков,
-                // второй появляется вплотную и вступает в ближний бой.
                 // Первый держит трезубец в основной руке и использует дальнюю атаку.
                 // Второй держит трезубец во второй руке и остаётся ближним бойцом.
                 Material mainHand = index == 0 ? Material.TRIDENT : Material.AIR;
@@ -478,12 +480,9 @@ public final class AirDropManager {
 
             configureGuardStats(guard, health, damage);
             session.guards.add(guard);
-            spawnedThisWave++;
         }
 
-        if (spawnedThisWave > 0) {
-            session.guardWavesSpawned++;
-        }
+        session.guardWavesSpawned++;
     }
 
     private Location findGuardSpawn(AirDropSession session, int guardIndex) {
