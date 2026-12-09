@@ -64,7 +64,7 @@ instability:
   blindness-duration-seconds: 8
   blindness-amplifier: 1
   explosion-delay-ticks: 30
-  explosion-power: 3.0
+  explosion-power: 0.6 # 20% от стандартной силы взрыва крипера (3.0)
   silverfish-name: "&8Чешуйница разлома"
 
 collapse:
