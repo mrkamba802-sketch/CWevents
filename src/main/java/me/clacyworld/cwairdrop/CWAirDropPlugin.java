@@ -23,6 +23,9 @@ import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +36,9 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class CWAirDropPlugin extends JavaPlugin {
 
     private static final List<String> AIRDROP_IDS = List.of("airdrop1", "airdrop2", "airdrop3");
+    private static final ZoneId MOSCOW_ZONE = ZoneId.of("Europe/Moscow");
+    private static final LocalTime AIRDROP_REST_START = LocalTime.of(22, 0);
+    private static final LocalTime AIRDROP_REST_END = LocalTime.of(6, 0);
 
     private final Map<String, File> airdropFiles = new LinkedHashMap<>();
     private final Map<String, FileConfiguration> airdropConfigs = new LinkedHashMap<>();
@@ -149,6 +155,9 @@ public final class CWAirDropPlugin extends JavaPlugin {
                     config.set("auto.selection-weight", defaultSelectionWeight(id));
                 }
                 config.set("config-version", 6);
+            }
+            if (previousConfigVersion < 7) {
+                config.set("config-version", 7);
             }
 
             // Старый config.yml содержал прежний диапазон 17–29 предметов.
@@ -326,9 +335,8 @@ public final class CWAirDropPlugin extends JavaPlugin {
     }
 
     /**
-     * Общий автоспавнер. Сначала выбирает желаемую редкость по весам 6:3:1,
-     * затем проверяет шанс этой редкости. Если редкий/легендарный не прошёл,
-     * вместо него гарантированно запускается обычный аирдроп.
+     * Общий автоспавнер. Цикл выбора сохраняет веса и шансы редкости,
+     * но выполняется только вне ночного окна 22:00–06:00 по Москве.
      */
     private void scheduleAutomaticAirdrops() {
         FileConfiguration schedulerConfig = airdropConfigs.get("airdrop1");
@@ -340,8 +348,22 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 schedulerConfig.getLong("auto.interval-minutes", 60L));
         long delaySeconds = Math.max(0L,
                 schedulerConfig.getLong("auto.start-delay-seconds", 3600L));
+        long intervalMillis = intervalMinutes * 60_000L;
+        long[] nextCycleAt = {System.currentTimeMillis() + delaySeconds * 1_000L};
 
+        // Проверка раз в секунду позволяет автоматически возобновлять расписание
+        // ровно после окончания ночного окна, не ожидая следующего часового цикла.
         automaticAirdropTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            long now = System.currentTimeMillis();
+            if (now < nextCycleAt[0]) {
+                return;
+            }
+            if (isAirdropRestTime()) {
+                nextCycleAt[0] = nextAirdropAllowedTimeMillis();
+                return;
+            }
+
+            nextCycleAt[0] = now + intervalMillis;
             if (airDropManagers.values().stream().anyMatch(AirDropManager::hasActiveEvent)) {
                 return;
             }
@@ -388,7 +410,26 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 getLogger().warning("Не удалось запустить автоматический аирдроп " + selectedId
                         + " (выбранный уровень: " + intendedId + ").");
             }
-        }, delaySeconds * 20L, intervalMinutes * 60L * 20L);
+        }, 20L, 20L);
+    }
+
+    /**
+     * Ночное окно задаётся по фиксированному московскому часовому поясу,
+     * независимо от часового пояса машины, на которой запущен сервер.
+     */
+    public boolean isAirdropRestTime() {
+        LocalTime time = ZonedDateTime.now(MOSCOW_ZONE).toLocalTime();
+        return !time.isBefore(AIRDROP_REST_START) || time.isBefore(AIRDROP_REST_END);
+    }
+
+    private long nextAirdropAllowedTimeMillis() {
+        ZonedDateTime now = ZonedDateTime.now(MOSCOW_ZONE);
+        ZonedDateTime nextMorning = now.toLocalDate()
+                .atTime(AIRDROP_REST_END).atZone(MOSCOW_ZONE);
+        if (!nextMorning.isAfter(now)) {
+            nextMorning = nextMorning.plusDays(1);
+        }
+        return nextMorning.toInstant().toEpochMilli();
     }
 
     private String fallbackAirdropId() {
