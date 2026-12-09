@@ -484,12 +484,27 @@ public final class AirDropManager {
         );
         broadcastSimple("messages.opened");
 
+        int minimumItems = Math.max(1,
+                plugin.getConfig().getInt("loot.min-items-per-airdrop", 17));
+        int maximumItems = Math.max(minimumItems,
+                plugin.getConfig().getInt("loot.max-items-per-airdrop", 29));
+        session.lootItems = lootTable.rollAirdropLoot(minimumItems, maximumItems);
+
+        if (session.lootItems.isEmpty()) {
+            plugin.getLogger().warning("Аирдроп открыт, но таблица loot.items не содержит активных предметов.");
+            finish(session, true);
+            return;
+        }
+
         int fountainSeconds = Math.max(1,
                 plugin.getConfig().getInt("event.loot-fountain-seconds", 5));
         int intervalTicks = Math.max(1,
                 plugin.getConfig().getInt("event.loot-burst-interval-ticks", 5));
         int bursts = Math.max(1, (fountainSeconds * 20 + intervalTicks - 1) / intervalTicks);
 
+        session.lootBursts = 0;
+        session.lootItemIndex = 0;
+        session.lootTotalBursts = bursts;
         session.lootTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.LOOT) {
                 if (session.lootTask != null) {
@@ -498,7 +513,8 @@ public final class AirDropManager {
                 return;
             }
 
-            if (session.lootBursts >= bursts) {
+            if (session.lootItemIndex >= session.lootItems.size()
+                    || session.lootBursts >= session.lootTotalBursts) {
                 session.lootTask.cancel();
                 finish(session, true);
                 return;
@@ -506,14 +522,26 @@ public final class AirDropManager {
 
             spawnLootBurst(session);
             session.lootBursts++;
+            if (session.lootItemIndex >= session.lootItems.size()) {
+                session.lootTask.cancel();
+                finish(session, true);
+            }
         }, 0L, intervalTicks);
     }
 
+    /**
+     * Равномерно распределяет заранее выбранные 17–29 наград по всей длительности фонтана.
+     */
     private void spawnLootBurst(AirDropSession session) {
         Location origin = session.landing.clone().add(0.5, 1.15, 0.5);
-        List<ItemStack> drops = lootTable.rollBurst();
+        int remainingItems = session.lootItems.size() - session.lootItemIndex;
+        int remainingBursts = Math.max(1, session.lootTotalBursts - session.lootBursts);
+        int itemsThisBurst = Math.max(1,
+                (int) Math.ceil(remainingItems / (double) remainingBursts));
 
-        for (ItemStack stack : drops) {
+        for (int index = 0; index < itemsThisBurst
+                && session.lootItemIndex < session.lootItems.size(); index++) {
+            ItemStack stack = session.lootItems.get(session.lootItemIndex++);
             Item item = session.world().dropItem(origin, stack);
             item.setPickupDelay(10);
             item.setVelocity(new Vector(
@@ -723,6 +751,10 @@ public final class AirDropManager {
         return active != null;
     }
 
+    public LootTable getLootTable() {
+        return lootTable;
+    }
+
     public Location getDropLocation() {
         return active == null ? null : active.landing.clone();
     }
@@ -873,6 +905,9 @@ public final class AirDropManager {
         private ArmorStand hologramTimer;
         private FallingBlock movingBarrel;
         private BukkitTask lootTask;
+        private List<ItemStack> lootItems = List.of();
+        private int lootItemIndex;
+        private int lootTotalBursts;
         private int ageTicks;
         private int descentTicks;
         private int ticksSinceLanding;
