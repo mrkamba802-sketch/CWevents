@@ -53,6 +53,9 @@ public final class RazlomManager {
     private final Random random = new Random();
     private final BossBar bossBar = Bukkit.createBossBar("", BarColor.RED, BarStyle.SOLID);
     private Session active;
+    private BukkitTask startSearchTask;
+    private boolean starting;
+    private RiftStartSearch pendingStart;
 
     public RazlomManager(JavaPlugin plugin, WorldGuardHook worldGuard,
                          org.bukkit.configuration.file.FileConfiguration config,
@@ -84,7 +87,7 @@ public final class RazlomManager {
     }
 
     private boolean startEvent(boolean automatic) {
-        if (active != null) {
+        if (active != null || starting) {
             if (!automatic) {
                 broadcast("messages.already-running", "");
             }
@@ -99,7 +102,6 @@ public final class RazlomManager {
             return false;
         }
 
-        // Для всех ивентов используется только мир с точным именем world.
         World world = Bukkit.getWorld("world");
         if (world == null) {
             plugin.getLogger().severe("Мир 'world' не загружен. Разлом не будет запущен.");
@@ -107,16 +109,93 @@ public final class RazlomManager {
             return false;
         }
 
-        RiftCandidate candidate = findSafeRiftCandidate(world);
-        if (candidate == null) {
-            broadcast("messages.start-failed", "");
-            plugin.getLogger().warning("Не найдена безопасная полоса для разлома в мире world вне WorldGuard-регионов.");
-            return false;
+        Location spawn = world.getSpawnLocation();
+        double radius = Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0));
+        int configuredAttempts = Math.max(100, config.getInt("spawn.max-attempts", 1600));
+        int length = Math.max(10, Math.min(100, config.getInt("rift.length", 45)));
+        int width = Math.max(1, Math.min(9, config.getInt("rift.width-max", 5)));
+        int minimumY = Math.max(world.getMinHeight(), config.getInt("rift.minimum-y", -50));
+
+        RiftStartSearch search = new RiftStartSearch(world, spawn.getX(), spawn.getZ(),
+                radius, Math.max(100, configuredAttempts / 4), 20,
+                length, width, minimumY);
+        starting = true;
+        pendingStart = search;
+        startSearchTask = Bukkit.getScheduler().runTaskTimer(plugin,
+                () -> tickStartSearch(search, automatic), 1L, 1L);
+        return true;
+    }
+
+    /**
+     * Поиск эпицентра и проверка полосы разлома выполняются небольшими пакетами.
+     * Это ограничивает число чтений чанков и проверок WorldGuard за один тик.
+     */
+    private void tickStartSearch(RiftStartSearch search, boolean automatic) {
+        if (pendingStart != search || active != null) {
+            cancelStartSearch();
+            return;
         }
-        Location center = candidate.center();
+
+        if (search.validator == null) {
+            Location candidate = search.locationSearch.next(8);
+            if (candidate == null) {
+                if (search.locationSearch.isFinished()) {
+                    advanceRiftCandidate(search);
+                }
+                return;
+            }
+
+            search.candidate = candidate;
+            search.headings = createRiftHeadings(search.length);
+            search.validator = new RiftFootprintValidator(
+                    search.world, candidate, search.headings, search.width, search.minimumY);
+            if (search.validator.isFinished() && !search.validator.isValid()) {
+                advanceRiftCandidate(search);
+            }
+            return;
+        }
+
+        search.validator.advance(worldGuard, 64);
+        if (!search.validator.isFinished()) {
+            return;
+        }
+        if (search.validator.isValid()) {
+            beginWarning(search.candidate, search.headings, automatic);
+        } else {
+            advanceRiftCandidate(search);
+        }
+    }
+
+    private void advanceRiftCandidate(RiftStartSearch search) {
+        search.candidatesTried++;
+        if (search.candidatesTried >= search.maximumCandidates) {
+            plugin.getLogger().warning("Не найдена безопасная полоса для разлома в мире world вне WorldGuard-регионов.");
+            cancelStartSearch();
+            broadcast("messages.start-failed", "");
+            return;
+        }
+        search.candidate = null;
+        search.headings = null;
+        search.validator = null;
+        search.locationSearch = WorldEventLocationFinder.createSearch(
+                search.world, worldGuard, search.centerX, search.centerZ,
+                search.radius, search.attemptsPerCandidate);
+    }
+
+    private void cancelStartSearch() {
+        if (startSearchTask != null) {
+            startSearchTask.cancel();
+            startSearchTask = null;
+        }
+        starting = false;
+        pendingStart = null;
+    }
+
+    private void beginWarning(Location center, List<Double> headings, boolean automatic) {
+        cancelStartSearch();
 
         int warningSeconds = Math.max(1, config.getInt("precursor.warning-seconds", 120));
-        Session session = new Session(center, warningSeconds, candidate.headings());
+        Session session = new Session(center, warningSeconds, headings);
         active = session;
 
         String startMessage = config.getString("messages.start",
@@ -131,31 +210,6 @@ public final class RazlomManager {
         updateBossBar(session);
         session.warningTask = Bukkit.getScheduler().runTaskTimer(plugin,
                 () -> tickWarning(session), 20L, 20L);
-        return true;
-    }
-
-    private RiftCandidate findSafeRiftCandidate(World world) {
-        Location spawn = world.getSpawnLocation();
-        double radius = Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0));
-        int configuredAttempts = Math.max(100, config.getInt("spawn.max-attempts", 1600));
-        int length = Math.max(10, Math.min(100, config.getInt("rift.length", 45)));
-        int width = Math.max(1, Math.min(9, config.getInt("rift.width-max", 5)));
-        int minimumY = Math.max(world.getMinHeight(), config.getInt("rift.minimum-y", -50));
-
-        for (int attempt = 0; attempt < 20; attempt++) {
-            Location center = WorldEventLocationFinder.findSurface(
-                    world, worldGuard, spawn.getX(), spawn.getZ(),
-                    radius, Math.max(100, configuredAttempts / 4));
-            if (center == null) {
-                return null;
-            }
-
-            List<Double> headings = createRiftHeadings(length);
-            if (isRiftFootprintOutsideRegions(world, center, headings, width, minimumY)) {
-                return new RiftCandidate(center, headings);
-            }
-        }
-        return null;
     }
 
     private List<Double> createRiftHeadings(int length) {
@@ -277,22 +331,30 @@ public final class RazlomManager {
             return;
         }
         session.phase = Phase.GENERATING;
-        buildRiftGeometry(session);
-        if (session.generationQueue.isEmpty()) {
-            finish(session);
-            broadcast("messages.start-failed", "");
-            return;
-        }
+        initializeRiftGeometry(session);
 
-        int blocksPerTick = Math.max(1, config.getInt("rift.blocks-per-tick", 400));
+        int blocksPerTick = Math.max(1,
+                Math.min(120, config.getInt("rift.blocks-per-tick", 100)));
         session.generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.GENERATING) {
                 cancel(session.generationTask);
                 return;
             }
 
+            // Сначала постепенно подготавливаем геометрию, затем меняем блоки.
+            if (!session.geometryReady) {
+                buildRiftGeometryBatch(session, 2);
+                if (session.geometryReady && session.generationQueue.isEmpty()) {
+                    cancel(session.generationTask);
+                    finish(session);
+                    broadcast("messages.start-failed", "");
+                }
+                return;
+            }
+
             int processed = 0;
-            while (processed < blocksPerTick && session.generationIndex < session.generationQueue.size()) {
+            while (processed < blocksPerTick
+                    && session.generationIndex < session.generationQueue.size()) {
                 BlockPos pos = session.generationQueue.get(session.generationIndex++);
                 Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
                 if (block.getType() == Material.BEDROCK) {
@@ -315,6 +377,126 @@ public final class RazlomManager {
                 beginActive(session);
             }
         }, 1L, 1L);
+    }
+
+    private void initializeRiftGeometry(Session session) {
+        World world = session.center.getWorld();
+        int widthMin = Math.max(1, config.getInt("rift.width-min", 3));
+        int widthMax = Math.max(widthMin, config.getInt("rift.width-max", 5));
+        session.geometryTopWidth = widthMin + random.nextInt(widthMax - widthMin + 1);
+        session.geometryBottomWidth = Math.max(1, session.geometryTopWidth - 2);
+        session.geometryMinimumY = Math.max(world.getMinHeight(),
+                config.getInt("rift.minimum-y", -50));
+        session.geometryStep = 0;
+        session.geometryReady = false;
+        session.layers.clear();
+        session.wallPositions.clear();
+        session.riftSurfaceHeights.clear();
+    }
+
+    /**
+     * Формирует несколько продольных срезов за тик вместо подготовки всей трещины сразу.
+     */
+    private void buildRiftGeometryBatch(Session session, int stepsPerTick) {
+        World world = session.center.getWorld();
+        int length = session.riftHeadings.size();
+        int endStep = Math.min(length, session.geometryStep + Math.max(1, stepsPerTick));
+        double centerX = session.center.getX();
+        double centerZ = session.center.getZ();
+
+        for (int step = session.geometryStep; step < endStep; step++) {
+            double angle = session.riftHeadings.get(step);
+            int x = (int) Math.round(centerX + Math.cos(angle) * step);
+            int z = (int) Math.round(centerZ + Math.sin(angle) * step);
+            int surfaceY = world.getHighestBlockYAt(x, z);
+            session.riftSurfaceHeights.add(surfaceY);
+            if (surfaceY <= session.geometryMinimumY) {
+                continue;
+            }
+
+            int height = Math.max(1, surfaceY - session.geometryMinimumY);
+            for (int y = session.geometryMinimumY; y <= surfaceY; y++) {
+                double depthRatio = (surfaceY - y) / (double) height;
+                int width = (int) Math.round(session.geometryTopWidth
+                        - (session.geometryTopWidth - session.geometryBottomWidth) * depthRatio);
+                width = Math.max(1, width);
+                double perpendicularX = -Math.sin(angle);
+                double perpendicularZ = Math.cos(angle);
+
+                for (int index = 0; index < width; index++) {
+                    double offset = index - (width - 1) / 2.0;
+                    int blockX = x + (int) Math.round(perpendicularX * offset);
+                    int blockZ = z + (int) Math.round(perpendicularZ * offset);
+                    BlockPos pos = new BlockPos(blockX, y, blockZ);
+                    session.layers.computeIfAbsent(y, ignored -> new ArrayList<>()).add(pos);
+                    if (index == 0 || index == width - 1 || y == session.geometryMinimumY) {
+                        session.wallPositions.add(pos);
+                    }
+                }
+            }
+        }
+
+        session.geometryStep = endStep;
+        if (endStep < length) {
+            return;
+        }
+
+        finalizeRiftGeometry(session);
+        session.geometryReady = true;
+    }
+
+    private void finalizeRiftGeometry(Session session) {
+        World world = session.center.getWorld();
+        session.generationQueue = new ArrayList<>();
+        for (List<BlockPos> layer : session.layers.descendingMap().values()) {
+            session.generationQueue.addAll(layer);
+        }
+
+        List<BlockPos> candidates = new ArrayList<>(session.wallPositions);
+        Collections.shuffle(candidates);
+        double wallChance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("rift.ore-wall-chance", 18.0)));
+        int oreCount = (int) Math.round(candidates.size() * wallChance / 100.0);
+        double ancientChance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("rift.ancient-debris-chance", 2.0)));
+        List<Material> ores = new ArrayList<>();
+        for (String materialName : config.getStringList("rift.ore-materials")) {
+            Material material = Material.matchMaterial(materialName);
+            if (material != null && material.isBlock()) {
+                ores.add(material);
+            }
+        }
+        if (ores.isEmpty()) {
+            ores = List.of(Material.DEEPSLATE_DIAMOND_ORE,
+                    Material.DEEPSLATE_EMERALD_ORE, Material.DEEPSLATE_GOLD_ORE,
+                    Material.GILDED_BLACKSTONE);
+        }
+
+        for (int index = 0; index < oreCount && index < candidates.size(); index++) {
+            BlockPos pos = candidates.get(index);
+            Material existing = world.getBlockAt(pos.x(), pos.y(), pos.z()).getType();
+            if (existing.isAir() || existing == Material.BEDROCK || !existing.isSolid()) {
+                continue;
+            }
+            Material ore = random.nextDouble() * 100.0 < ancientChance
+                    ? Material.ANCIENT_DEBRIS : ores.get(random.nextInt(ores.size()));
+            session.oreAt.put(pos, ore);
+        }
+
+        // Фиксируем исходное состояние только затрагиваемых чанков до изменения блоков.
+        for (List<BlockPos> layer : session.layers.values()) {
+            for (BlockPos pos : layer) {
+                int chunkX = pos.x() >> 4;
+                int chunkZ = pos.z() >> 4;
+                long key = (((long) chunkX) << 32) ^ (chunkZ & 0xffffffffL);
+                if (session.chunks.containsKey(key)) {
+                    continue;
+                }
+                Chunk chunk = world.getChunkAt(chunkX, chunkZ);
+                session.chunks.put(key, new ChunkState(chunk, chunk.isForceLoaded()));
+                chunk.setForceLoaded(true);
+            }
+        }
     }
 
     private void spawnRiftSpiders(Session session) {
@@ -522,8 +704,15 @@ public final class RazlomManager {
                 config.getInt("collapse.duration-seconds", 15) * 20);
         session.sortedLayers = new ArrayList<>(session.layers.keySet());
         Collections.sort(session.sortedLayers);
+        session.collapseQueue = new ArrayList<>();
+        for (int y : session.sortedLayers) {
+            session.collapseQueue.addAll(session.layers.getOrDefault(y, List.of()));
+        }
+        session.collapseBlockIndex = 0;
         updateBossBar(session);
 
+        int blocksPerTick = Math.max(1,
+                Math.min(120, config.getInt("collapse.blocks-per-tick", 100)));
         session.collapseTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.COLLAPSING) {
                 cancel(session.collapseTask);
@@ -531,38 +720,23 @@ public final class RazlomManager {
             }
 
             session.collapseTicks++;
-            int targetLayer = (int) Math.floor(
-                    session.collapseTicks / (double) session.collapseTotalTicks
-                            * session.sortedLayers.size()
-            );
-            while (session.collapseLayerIndex < targetLayer
-                    && session.collapseLayerIndex < session.sortedLayers.size()) {
-                int y = session.sortedLayers.get(session.collapseLayerIndex++);
-                Material fill = y < 0 ? Material.DEEPSLATE : Material.STONE;
-                for (BlockPos pos : session.layers.getOrDefault(y, List.of())) {
-                    Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
-                    if (block.getType() != Material.BEDROCK) {
-                        block.setType(fill, false);
-                    }
-                    session.unstableOres.remove(block.getLocation());
+            int processed = 0;
+            while (processed < blocksPerTick
+                    && session.collapseBlockIndex < session.collapseQueue.size()) {
+                BlockPos pos = session.collapseQueue.get(session.collapseBlockIndex++);
+                Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
+                if (block.getType() != Material.BEDROCK) {
+                    block.setType(pos.y() < 0 ? Material.DEEPSLATE : Material.STONE, false);
                 }
+                session.unstableOres.remove(block.getLocation());
+                processed++;
             }
 
-            updateBossBar(session);
-            if (session.collapseLayerIndex >= session.sortedLayers.size()
-                    || session.collapseTicks >= session.collapseTotalTicks) {
-                // На последнем тике гарантируем обработку всех оставшихся слоёв.
-                while (session.collapseLayerIndex < session.sortedLayers.size()) {
-                    int y = session.sortedLayers.get(session.collapseLayerIndex++);
-                    Material fill = y < 0 ? Material.DEEPSLATE : Material.STONE;
-                    for (BlockPos pos : session.layers.getOrDefault(y, List.of())) {
-                        Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
-                        if (block.getType() != Material.BEDROCK) {
-                            block.setType(fill, false);
-                        }
-                        session.unstableOres.remove(block.getLocation());
-                    }
-                }
+            if (session.collapseTicks % 20 == 0
+                    || session.collapseBlockIndex >= session.collapseQueue.size()) {
+                updateBossBar(session);
+            }
+            if (session.collapseBlockIndex >= session.collapseQueue.size()) {
                 cancel(session.collapseTask);
                 finish(session);
             }
@@ -675,7 +849,7 @@ public final class RazlomManager {
     }
 
     public boolean hasActiveEvent() {
-        return active != null;
+        return active != null || starting;
     }
 
     public boolean isRiftSpider(org.bukkit.entity.Entity entity) {
@@ -713,7 +887,9 @@ public final class RazlomManager {
 
     public String getStatus() {
         if (active == null) {
-            return config.getString("status.inactive", "неактивен");
+            return starting
+                    ? config.getString("status.searching", "поиск безопасного места")
+                    : config.getString("status.inactive", "неактивен");
         }
         return switch (active.phase) {
             case WARNING -> config.getString("status.warning",
@@ -739,6 +915,7 @@ public final class RazlomManager {
     }
 
     public void shutdown() {
+        cancelStartSearch();
         if (active != null) {
             Session session = active;
             // При выключении плагина оставляем мир в консистентном состоянии и закрываем трещину.
@@ -830,6 +1007,14 @@ public final class RazlomManager {
         private int collapseTotalTicks;
         private int collapseLayerIndex;
         private List<Integer> sortedLayers = List.of();
+        private final Set<BlockPos> wallPositions = new HashSet<>();
+        private int geometryStep;
+        private int geometryTopWidth;
+        private int geometryBottomWidth;
+        private int geometryMinimumY;
+        private boolean geometryReady;
+        private List<BlockPos> collapseQueue = List.of();
+        private int collapseBlockIndex;
 
         private Session(Location center, int warningSeconds, List<Double> riftHeadings) {
             this.center = center.clone();
