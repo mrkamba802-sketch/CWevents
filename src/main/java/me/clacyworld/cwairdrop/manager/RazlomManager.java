@@ -163,8 +163,8 @@ public final class RazlomManager {
     }
 
     /**
-     * Проверяет все столбцы будущей трещины на поверхности, в середине высоты и у дна.
-     * Если хотя бы часть каньона заходит в приват, выбирается другой эпицентр.
+     * Проверяет весь маршрут, ширину, береговую линию и вертикальные срезы будущей трещины.
+     * Если каньон пересекает океан, WorldBorder или приват, выбирается другой эпицентр.
      */
     private boolean isRiftFootprintOutsideRegions(World world, Location center,
                                                   List<Double> headings, int width,
@@ -185,7 +185,8 @@ public final class RazlomManager {
                 int blockX = x + (int) Math.round(-Math.sin(angle) * offset);
                 int blockZ = z + (int) Math.round(Math.cos(angle) * offset);
                 Location surface = new Location(world, blockX + 0.5, surfaceY + 1.0, blockZ + 0.5);
-                if (!world.getWorldBorder().isInside(surface)) {
+                if (!world.getWorldBorder().isInside(surface)
+                        || world.getBiome(blockX, surfaceY, blockZ).name().contains("OCEAN")) {
                     return false;
                 }
 
