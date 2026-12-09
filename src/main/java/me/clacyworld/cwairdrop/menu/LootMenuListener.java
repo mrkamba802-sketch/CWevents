@@ -86,7 +86,9 @@ public final class LootMenuListener implements Listener {
             double defaultChance = plugin.getConfig().getDouble("loot.default-chance", 1.0);
             String key = lootTable.addFromItem(hand, defaultChance);
             if (key == null) {
-                player.sendMessage(Text.component("&cВозьмите предмет в основную руку."));
+                player.sendMessage(Text.component(plugin.getConfig().getString("messages.prefix", "")
+                        + plugin.getConfig().getString("messages.loot-hold-item",
+                        "&cВозьмите предмет в основную руку.")));
             } else {
                 sendConfigured(player, "messages.loot-menu-added",
                         "&aПредмет &f%item% &aдобавлен с шансом &f%chance%%.",
