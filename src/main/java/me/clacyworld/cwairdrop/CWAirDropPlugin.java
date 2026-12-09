@@ -130,8 +130,26 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 StandardCharsets.UTF_8
         )) {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
+            int previousConfigVersion = config.getInt("config-version", 0);
             config.setDefaults(defaults);
             config.options().copyDefaults(true);
+
+            // Новые шансы уровней и веса выбора добавлены в версии 6.
+            if (previousConfigVersion < 6) {
+                double oldChance = switch (id) {
+                    case "airdrop2" -> 55.0;
+                    case "airdrop3" -> 46.0;
+                    default -> 70.0;
+                };
+                double newChance = defaultChance(id);
+                if (Math.abs(config.getDouble("auto.chance", oldChance) - oldChance) < 0.0001) {
+                    config.set("auto.chance", newChance);
+                }
+                if (!config.contains("auto.selection-weight")) {
+                    config.set("auto.selection-weight", defaultSelectionWeight(id));
+                }
+                config.set("config-version", 6);
+            }
 
             // Старый config.yml содержал прежний диапазон 17–29 предметов.
             // При миграции обычный аирдроп получает новый диапазон 7–13.
@@ -308,9 +326,9 @@ public final class CWAirDropPlugin extends JavaPlugin {
     }
 
     /**
-     * Общий автоспавнер: каждый тип проходит отдельную проверку auto.chance.
-     * Если прошли несколько проверок, случайно выбирается один тип; два груза
-     * одновременно не запускаются. Если не прошла ни одна проверка, цикл пропускается.
+     * Общий автоспавнер. Сначала выбирает желаемую редкость по весам 6:3:1,
+     * затем проверяет шанс этой редкости. Если редкий/легендарный не прошёл,
+     * вместо него гарантированно запускается обычный аирдроп.
      */
     private void scheduleAutomaticAirdrops() {
         FileConfiguration schedulerConfig = airdropConfigs.get("airdrop1");
@@ -328,30 +346,80 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 return;
             }
 
-            List<String> passedChecks = new ArrayList<>();
+            List<WeightedEvent> candidates = new ArrayList<>();
+            double totalWeight = 0.0;
             for (String id : AIRDROP_IDS) {
                 FileConfiguration config = airdropConfigs.get(id);
                 if (config == null || !config.getBoolean("auto.enabled", true)) {
                     continue;
                 }
-                double chance = Math.max(0.0, Math.min(100.0,
-                        config.getDouble("auto.chance", 100.0)));
-                if (ThreadLocalRandom.current().nextDouble(100.0) < chance) {
-                    passedChecks.add(id);
+                double weight = Math.max(0.0,
+                        config.getDouble("auto.selection-weight", defaultSelectionWeight(id)));
+                if (weight <= 0.0) {
+                    continue;
                 }
+                candidates.add(new WeightedEvent(id, weight));
+                totalWeight += weight;
             }
-
-            if (passedChecks.isEmpty()) {
+            if (candidates.isEmpty() || totalWeight <= 0.0) {
                 return;
             }
 
-            String selectedId = passedChecks.get(
-                    ThreadLocalRandom.current().nextInt(passedChecks.size()));
+            double selected = ThreadLocalRandom.current().nextDouble(totalWeight);
+            String intendedId = candidates.get(candidates.size() - 1).id();
+            double cursor = 0.0;
+            for (WeightedEvent candidate : candidates) {
+                cursor += candidate.weight();
+                if (selected < cursor) {
+                    intendedId = candidate.id();
+                    break;
+                }
+            }
+
+            FileConfiguration intendedConfig = airdropConfigs.get(intendedId);
+            double chance = intendedConfig == null ? 0.0
+                    : Math.max(0.0, Math.min(100.0,
+                    intendedConfig.getDouble("auto.chance", defaultChance(intendedId))));
+            boolean passed = ThreadLocalRandom.current().nextDouble(100.0) < chance;
+            String selectedId = passed ? intendedId : fallbackAirdropId();
+
             AirDropManager selectedManager = airDropManagers.get(selectedId);
-            if (selectedManager != null) {
-                selectedManager.startAutomatic();
+            if (selectedManager != null && !selectedManager.startAutomatic()) {
+                getLogger().warning("Не удалось запустить автоматический аирдроп " + selectedId
+                        + " (выбранный уровень: " + intendedId + ").");
             }
         }, delaySeconds * 20L, intervalMinutes * 60L * 20L);
+    }
+
+    private String fallbackAirdropId() {
+        // Обычный — основной резервный вариант. Если его выключили,
+        // используется самый низкий из оставшихся включённых уровней.
+        for (String id : AIRDROP_IDS) {
+            FileConfiguration config = airdropConfigs.get(id);
+            if (config != null && config.getBoolean("auto.enabled", true)) {
+                return id;
+            }
+        }
+        return "airdrop1";
+    }
+
+    private double defaultSelectionWeight(String id) {
+        return switch (id) {
+            case "airdrop2" -> 3.0;
+            case "airdrop3" -> 1.0;
+            default -> 6.0;
+        };
+    }
+
+    private double defaultChance(String id) {
+        return switch (id) {
+            case "airdrop2" -> 85.0;
+            case "airdrop3" -> 55.0;
+            default -> 100.0;
+        };
+    }
+
+    private record WeightedEvent(String id, double weight) {
     }
 
     @Override
