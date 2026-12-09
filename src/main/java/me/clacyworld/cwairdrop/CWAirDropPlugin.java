@@ -297,8 +297,9 @@ public final class CWAirDropPlugin extends JavaPlugin {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
             // Проверяем версию до copyDefaults(true), иначе версия из новых defaults
             // скроет отсутствие ключа в старом пользовательском файле.
+            int previousConfigVersion = razlomConfig.getInt("config-version", 1);
             boolean legacyConfig = !razlomConfig.getKeys(false).contains("config-version")
-                    || razlomConfig.getInt("config-version", 1) < 2;
+                    || previousConfigVersion < 2;
             razlomConfig.setDefaults(defaults);
             razlomConfig.options().copyDefaults(true);
 
@@ -315,6 +316,15 @@ public final class CWAirDropPlugin extends JavaPlugin {
                     razlomConfig.set("rift.ore-wall-chance", 18.0);
                 }
                 razlomConfig.set("config-version", 2);
+            }
+            if (previousConfigVersion < 3) {
+                // Старый лимит 400 блоков за тик мог вызывать кратковременные просадки TPS.
+                if (razlomConfig.getInt("rift.blocks-per-tick", 400) == 400) {
+                    razlomConfig.set("rift.blocks-per-tick", 100);
+                }
+                razlomConfig.set("collapse.blocks-per-tick",
+                        Math.max(1, razlomConfig.getInt("collapse.blocks-per-tick", 100)));
+                razlomConfig.set("config-version", 3);
             }
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
