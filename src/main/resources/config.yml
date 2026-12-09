@@ -138,7 +138,7 @@ messages:
     - "&8&m--------------------------------"
   status-active: "&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
   status-inactive: "&7Сейчас нет активного аирдропа."
-  loot-added: "&aПредмет &f%item% &aдобавлен в лут с шансом &f%chance%%%&a."
+  loot-added: "&aПредмет &f%item% &aдобавлен в лут с шансом &f%chance%&f%&a."
   loot-hold-item: "&cВозьмите предмет в основную руку."
   loot-invalid-chance: "&cУкажите число от 0 до 100."
   loot-create-usage: "&eИспользование: /cwairdrop create loot <шанс 0-100>"
