@@ -268,13 +268,15 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 StandardCharsets.UTF_8
         )) {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
+            // Проверяем версию до copyDefaults(true), иначе версия из новых defaults
+            // скроет отсутствие ключа в старом пользовательском файле.
+            boolean legacyConfig = !razlomConfig.getKeys(false).contains("config-version")
+                    || razlomConfig.getInt("config-version", 1) < 2;
             razlomConfig.setDefaults(defaults);
             razlomConfig.options().copyDefaults(true);
 
             // Однократное обновление старого razlom.yml до новых параметров.
             // Пользовательские значения отличаются от старых стандартов и сохраняются.
-            boolean legacyConfig = !razlomConfig.getKeys(false).contains("config-version")
-                    || razlomConfig.getInt("config-version", 1) < 2;
             if (legacyConfig) {
                 if (razlomConfig.getLong("lifetime-seconds", 3600L) == 3600L) {
                     razlomConfig.set("lifetime-seconds", 3000L);
