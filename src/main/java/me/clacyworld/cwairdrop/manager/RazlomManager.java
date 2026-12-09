@@ -319,7 +319,14 @@ public final class RazlomManager {
 
     private void spawnRiftSpiders(Session session) {
         World world = session.center.getWorld();
-        int requested = 2 + random.nextInt(4);
+        int minimumSpiders = Math.max(1, config.getInt("rift.spiders.min-count", 2));
+        int maximumSpiders = Math.max(minimumSpiders,
+                config.getInt("rift.spiders.max-count", 5));
+        int requested = random.nextInt(minimumSpiders, maximumSpiders + 1);
+        double spiderHealth = Math.max(1.0,
+                config.getDouble("rift.spiders.health", 40.0));
+        double spiderDamage = Math.max(0.0,
+                config.getDouble("rift.spiders.attack-damage", 4.0));
         int spawned = 0;
         int attempts = 0;
         int maximumAttempts = requested * 20;
@@ -355,12 +362,12 @@ public final class RazlomManager {
             spider.setRemoveWhenFarAway(false);
             AttributeInstance maxHealth = spider.getAttribute(Attribute.MAX_HEALTH);
             if (maxHealth != null) {
-                maxHealth.setBaseValue(40.0);
+                maxHealth.setBaseValue(spiderHealth);
             }
-            spider.setHealth(40.0);
+            spider.setHealth(spiderHealth);
             AttributeInstance attackDamage = spider.getAttribute(Attribute.ATTACK_DAMAGE);
             if (attackDamage != null) {
-                attackDamage.setBaseValue(4.0);
+                attackDamage.setBaseValue(spiderDamage);
             }
             spider.getPersistentDataContainer().set(
                     riftSpiderKey, PersistentDataType.BYTE, (byte) 1);
