@@ -202,8 +202,11 @@ public final class RazlomManager {
 
         int elapsed = session.warningTotal - session.warningRemaining;
         int pulseInterval = Math.max(1, config.getInt("precursor.pulse-interval-seconds", 15));
-        if (elapsed > 0 && elapsed % pulseInterval == 0) {
-            sendTectonicPulse(session, elapsed);
+        boolean pulseDue = elapsed > 0 && elapsed % pulseInterval == 0;
+        int nauseaInterval = Math.max(1, config.getInt("precursor.nausea-interval-seconds", 40));
+        boolean nauseaDue = elapsed > 0 && elapsed - session.lastNauseaPulse >= nauseaInterval;
+        if (pulseDue || nauseaDue) {
+            sendTectonicPulse(session, pulseDue, nauseaDue);
         }
 
         session.warningRemaining--;
@@ -214,18 +217,17 @@ public final class RazlomManager {
         }
     }
 
-    private void sendTectonicPulse(Session session, int elapsedSeconds) {
+    private void sendTectonicPulse(Session session, boolean pulseDue, boolean nauseaDue) {
         double radius = Math.max(1.0, config.getDouble("precursor.effect-radius", 150.0));
         double radiusSquared = radius * radius;
-        int nauseaInterval = Math.max(1, config.getInt("precursor.nausea-interval-seconds", 40));
-        int nauseaDuration = Math.max(1, config.getInt("precursor.nausea-duration-seconds", 3)) * 20;
+        int nauseaDuration = Math.max(1,
+                config.getInt("precursor.nausea-duration-seconds", 3)) * 20;
         double upwardVelocity = Math.max(0.0, config.getDouble("precursor.upward-velocity", 0.18));
         double shakeChance = Math.max(0.0, Math.min(1.0,
                 config.getDouble("precursor.random-camera-shake-chance", 0.35)));
 
-        boolean applyNausea = elapsedSeconds - session.lastNauseaPulse >= nauseaInterval;
-        if (applyNausea) {
-            session.lastNauseaPulse = elapsedSeconds;
+        if (nauseaDue) {
+            session.lastNauseaPulse = session.warningTotal - session.warningRemaining;
         }
 
         for (Player player : session.center.getWorld().getPlayers()) {
@@ -233,20 +235,22 @@ public final class RazlomManager {
                 continue;
             }
 
-            player.playSound(player.getLocation(), Sound.ENTITY_WARDEN_DIG,
-                    (float) config.getDouble("precursor.warden-sound-volume", 0.8), 0.72f);
-            player.playSound(player.getLocation(), Sound.BLOCK_GRAVEL_BREAK,
-                    (float) config.getDouble("precursor.gravel-sound-volume", 0.9), 0.85f);
+            if (pulseDue) {
+                player.playSound(player.getLocation(), Sound.ENTITY_WARDEN_DIG,
+                        (float) config.getDouble("precursor.warden-sound-volume", 0.8), 0.72f);
+                player.playSound(player.getLocation(), Sound.BLOCK_GRAVEL_BREAK,
+                        (float) config.getDouble("precursor.gravel-sound-volume", 0.9), 0.85f);
+                if (random.nextDouble() < shakeChance) {
+                    Vector velocity = player.getVelocity();
+                    velocity.setY(Math.max(velocity.getY(), 0.0) + upwardVelocity);
+                    player.setVelocity(velocity);
+                }
+            }
 
-            if (applyNausea) {
+            if (nauseaDue) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.NAUSEA, nauseaDuration, 0, true, false, true
                 ));
-            }
-            if (random.nextDouble() < shakeChance) {
-                Vector velocity = player.getVelocity();
-                velocity.setY(Math.max(velocity.getY(), 0.0) + upwardVelocity);
-                player.setVelocity(velocity);
             }
         }
     }
@@ -522,8 +526,11 @@ public final class RazlomManager {
             progress = session.warningRemaining / (double) Math.max(1, session.warningTotal);
         } else if (session.phase == Phase.ACTIVE) {
             remaining = session.activeRemaining;
-            titleTemplate = config.getString("bossbar.title",
-                    "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%");
+            String activeTitlePath = session.collapseWarned
+                    ? "bossbar.warning-title" : "bossbar.title";
+            titleTemplate = config.getString(activeTitlePath,
+                    config.getString("bossbar.title",
+                            "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%"));
             progress = session.activeRemaining / (double) Math.max(1,
                     plugin.getConfig().getInt("razlom.lifetime-seconds", 3600));
         } else if (session.phase == Phase.COLLAPSING) {
