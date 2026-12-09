@@ -820,12 +820,15 @@ public final class AirDropManager {
     private void broadcastSimple(String path) {
         String prefix = config.getString("messages.prefix", "&8[&cАирдроп&8] ");
         String message = config.getString(path, "");
+        message = message.replace("%event-name%", getDisplayName());
         broadcastRaw(prefix + message);
     }
 
     private void broadcastWithToken(String path, String token, String value) {
         String prefix = config.getString("messages.prefix", "&8[&cАирдроп&8] ");
-        String message = config.getString(path, "").replace(token, value);
+        String message = config.getString(path, "")
+                .replace(token, value)
+                .replace("%event-name%", getDisplayName());
         broadcastRaw(prefix + message);
     }
 
