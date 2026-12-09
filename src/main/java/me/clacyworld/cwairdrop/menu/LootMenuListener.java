@@ -49,7 +49,7 @@ public final class LootMenuListener implements Listener {
 
             if (event.getClick() == ClickType.RIGHT) {
                 double step = Math.max(0.01,
-                        plugin.getConfig().getDouble("loot.gui.chance-step", 1.0));
+                        lootTable.getConfig().getDouble("loot.gui.chance-step", 1.0));
                 if (lootTable.adjustChance(key, step)) {
                     sendConfigured(player, "messages.loot-menu-chance-up",
                             "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%.",
@@ -83,7 +83,7 @@ public final class LootMenuListener implements Listener {
             player.closeInventory();
         } else if (rawSlot == LootMenu.ADD_SLOT) {
             ItemStack hand = player.getInventory().getItemInMainHand();
-            double defaultChance = plugin.getConfig().getDouble("loot.default-chance", 1.0);
+            double defaultChance = lootTable.getConfig().getDouble("loot.default-chance", 1.0);
             String key = lootTable.addFromItem(hand, defaultChance);
             if (key == null) {
                 player.sendMessage(Text.component(plugin.getConfig().getString("messages.prefix", "")
