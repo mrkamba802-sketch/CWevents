@@ -346,7 +346,7 @@ public final class AirDropListener implements Listener {
     }
 
     private boolean deny(Player player, Location location, String messageKey, String fallback) {
-        if (!manager.isProtectedPlayerAction(player, location)) {
+        if (!isDeniedAtPlayerOrLocation(player, location)) {
             return false;
         }
         sendRestrictionMessage(player, messageKey, fallback);
