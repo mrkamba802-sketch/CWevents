@@ -136,6 +136,14 @@ public final class CWAirDropPlugin extends JavaPlugin {
             // Старый config.yml содержал прежний диапазон 17–29 предметов.
             // При миграции обычный аирдроп получает новый диапазон 7–13.
             if (id.equals("airdrop1")) {
+                if (config.getLong("auto.interval-minutes", 60L) == 120L) {
+                    config.set("auto.interval-minutes", 60L);
+                }
+                if (config.getLong("auto.start-delay-seconds", 3600L) == 60L) {
+                    config.set("auto.start-delay-seconds", 3600L);
+                }
+                config.set("config-version", 5);
+
                 if (config.getInt("loot.min-items-per-airdrop", 17) == 17
                         && config.getInt("loot.max-items-per-airdrop", 29) == 29) {
                     config.set("loot.min-items-per-airdrop", 7);
@@ -168,6 +176,11 @@ public final class CWAirDropPlugin extends JavaPlugin {
                         .equals(config.getString("messages.loot-create-usage"))) {
                     config.set("messages.loot-create-usage",
                             "&eИспользование: /cwairdrop create <шанс 0-100> <название>");
+                }
+                if ("&aПредмет &f%item% &aдобавлен в лут с шансом &f%chance%&f%&a."
+                        .equals(config.getString("messages.loot-added"))) {
+                    config.set("messages.loot-added",
+                            "&aПредмет &f%item% &aдобавлен в &f%event% &aс шансом &f%chance%&a%.");
                 }
                 if ("&fГруз приземлился! Захватите территорию и дождитесь открытия."
                         .equals(config.getString("messages.landed"))) {
