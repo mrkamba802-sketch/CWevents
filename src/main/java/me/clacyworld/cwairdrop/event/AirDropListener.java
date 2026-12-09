@@ -12,6 +12,10 @@ import org.bukkit.block.data.Openable;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Projectile;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -21,6 +25,7 @@ import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
@@ -46,10 +51,49 @@ public final class AirDropListener implements Listener {
 
     private final JavaPlugin plugin;
     private final AirDropManager manager;
+    private final NamespacedKey guardDamageKey;
+    private final NamespacedKey guardProjectileDamageKey;
 
     public AirDropListener(JavaPlugin plugin, AirDropManager manager) {
         this.plugin = plugin;
         this.manager = manager;
+        this.guardDamageKey = new NamespacedKey(plugin, "airdrop_guard_damage");
+        this.guardProjectileDamageKey = new NamespacedKey(plugin, "airdrop_guard_projectile_damage");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onGuardianProjectileLaunch(ProjectileLaunchEvent event) {
+        Projectile projectile = event.getEntity();
+        if (!(projectile.getShooter() instanceof LivingEntity shooter)) {
+            return;
+        }
+
+        Double damage = shooter.getPersistentDataContainer().get(
+                guardDamageKey, PersistentDataType.DOUBLE);
+        if (damage != null) {
+            projectile.getPersistentDataContainer().set(
+                    guardProjectileDamageKey, PersistentDataType.DOUBLE, damage);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onGuardianDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player)) {
+            return;
+        }
+
+        Double damage = null;
+        if (event.getDamager() instanceof Projectile projectile) {
+            damage = projectile.getPersistentDataContainer().get(
+                    guardProjectileDamageKey, PersistentDataType.DOUBLE);
+        }
+        if (damage == null && event.getDamager() instanceof LivingEntity attacker) {
+            damage = attacker.getPersistentDataContainer().get(
+                    guardDamageKey, PersistentDataType.DOUBLE);
+        }
+        if (damage != null) {
+            event.setDamage(Math.max(0.0, damage));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
