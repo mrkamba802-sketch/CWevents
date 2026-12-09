@@ -8,7 +8,7 @@ auto:
   start-delay-seconds: 3600
 
 spawn:
-  world: "world"
+  # Все события используют только мир с точным именем world.
   # Центр поиска. Если параметры не заданы, используется точка спавна мира.
   search-radius: 5000
   max-attempts: 1200
