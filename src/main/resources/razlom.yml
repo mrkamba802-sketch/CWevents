@@ -91,7 +91,7 @@ messages:
 # /cwairdrop create loot <chance> razlom и /cwairdrop loot menu razlom.
 loot:
   default-chance: 1.0
-  jackpot-bonus-enabled: false
+  jackpot-bonus-enabled: true
   gui:
     title: "&8Лут: Тектонический разлом"
     chance-step: 1.0
