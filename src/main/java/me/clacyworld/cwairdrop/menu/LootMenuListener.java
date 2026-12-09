@@ -58,7 +58,7 @@ public final class LootMenuListener implements Listener {
                 reopen(player, holder.getPage());
             } else if (event.getClick() == ClickType.LEFT) {
                 double step = Math.max(0.01,
-                        plugin.getConfig().getDouble("loot.gui.chance-step", 1.0));
+                        lootTable.getConfig().getDouble("loot.gui.chance-step", 1.0));
                 if (lootTable.adjustChance(key, -step)) {
                     sendConfigured(player, "messages.loot-menu-chance-down",
                             "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%.",
@@ -86,9 +86,11 @@ public final class LootMenuListener implements Listener {
             double defaultChance = lootTable.getConfig().getDouble("loot.default-chance", 1.0);
             String key = lootTable.addFromItem(hand, defaultChance);
             if (key == null) {
-                player.sendMessage(Text.component(plugin.getConfig().getString("messages.prefix", "")
-                        + plugin.getConfig().getString("messages.loot-hold-item",
-                        "&cВозьмите предмет в основную руку.")));
+                player.sendMessage(Text.component(lootTable.getConfig().getString("messages.prefix",
+                        plugin.getConfig().getString("messages.prefix", ""))
+                        + lootTable.getConfig().getString("messages.loot-hold-item",
+                        plugin.getConfig().getString("messages.loot-hold-item",
+                        "&cВозьмите предмет в основную руку."))));
             } else {
                 sendConfigured(player, "messages.loot-menu-added",
                         "&aПредмет &f%item% &aдобавлен с шансом &f%chance%%.",
@@ -109,10 +111,13 @@ public final class LootMenuListener implements Listener {
 
     private void sendConfigured(Player player, String path, String fallback,
                                 String item, String chance) {
-        String message = plugin.getConfig().getString(path, fallback)
+        String message = lootTable.getConfig().getString(path,
+                plugin.getConfig().getString(path, fallback))
                 .replace("%item%", item)
                 .replace("%chance%", chance);
-        player.sendMessage(Text.component(plugin.getConfig().getString("messages.prefix", "") + message));
+        String prefix = lootTable.getConfig().getString("messages.prefix",
+                plugin.getConfig().getString("messages.prefix", ""));
+        player.sendMessage(Text.component(prefix + message));
     }
 
     private void reopen(Player player, int page) {
