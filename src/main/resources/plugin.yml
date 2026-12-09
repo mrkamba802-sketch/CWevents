@@ -1,0 +1,24 @@
+name: CW-AirDrop
+version: 1.0.0
+main: me.clacyworld.cwairdrop.CWAirDropPlugin
+api-version: '1.21.4'
+description: Hardcore air-drop PvP event for anarchy servers.
+author: ClacyWorld
+website: https://github.com/mrkamba802-sketch/CWevents
+softdepend:
+  - WorldGuard
+
+commands:
+  cwairdrop:
+    description: Управление событием CW-AirDrop.
+    usage: /cwairdrop [start|tp|status]
+    aliases:
+      - airdrop
+
+permissions:
+  cwairdrop.admin:
+    description: Позволяет запускать событие и телепортироваться к грузу.
+    default: op
+  epicairdrop.bypass:
+    description: Игнорирует защиту зоны CW-AirDrop.
+    default: op
