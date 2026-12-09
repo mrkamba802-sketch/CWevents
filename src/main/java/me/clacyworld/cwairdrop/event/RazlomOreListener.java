@@ -65,20 +65,20 @@ public final class RazlomOreListener implements Listener {
             return;
         }
 
-        // Каждый шанс проверяется отдельно. Если сработало несколько,
-        // выбираем один результат случайно, чтобы эффекты не накладывались друг на друга.
-        OreOutcome outcome = passedOutcomes.get(
-                ThreadLocalRandom.current().nextInt(passedOutcomes.size()));
-        switch (outcome) {
-            case POISON -> applyOreEffect(player, PotionEffectType.POISON,
-                    "instability.poison-duration-seconds", 8,
-                    "instability.poison-amplifier", 3);
-            case BLINDNESS -> applyOreEffect(player, PotionEffectType.BLINDNESS,
-                    "instability.blindness-duration-seconds", 8,
-                    "instability.blindness-amplifier", 1);
-            case TRIPLE_DROPS -> multiplyOreDrops(event, player, tool, blockLocation, 3);
-            case CREEPER_EXPLOSION -> triggerCreeperExplosion(blockLocation);
-            case SILVERFISH -> spawnSilverfish(player, blockLocation);
+        // Все пять шансов независимы: при нескольких совпадениях срабатывают все
+        // соответствующие эффекты, поэтому каждая указанная вероятность сохраняется.
+        for (OreOutcome outcome : passedOutcomes) {
+            switch (outcome) {
+                case POISON -> applyOreEffect(player, PotionEffectType.POISON,
+                        "instability.poison-duration-seconds", 8,
+                        "instability.poison-amplifier", 3);
+                case BLINDNESS -> applyOreEffect(player, PotionEffectType.BLINDNESS,
+                        "instability.blindness-duration-seconds", 8,
+                        "instability.blindness-amplifier", 1);
+                case TRIPLE_DROPS -> multiplyOreDrops(event, player, tool, blockLocation, 3);
+                case CREEPER_EXPLOSION -> triggerCreeperExplosion(blockLocation);
+                case SILVERFISH -> spawnSilverfish(player, blockLocation);
+            }
         }
     }
 
