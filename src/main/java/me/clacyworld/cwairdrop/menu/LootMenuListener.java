@@ -27,7 +27,8 @@ public final class LootMenuListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof LootMenuHolder holder)) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof LootMenuHolder holder)
+                || !menu.getEventId().equals(holder.getEventId())) {
             return;
         }
 
@@ -104,7 +105,8 @@ public final class LootMenuListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof LootMenuHolder) {
+        if (event.getView().getTopInventory().getHolder() instanceof LootMenuHolder holder
+                && menu.getEventId().equals(holder.getEventId())) {
             event.setCancelled(true);
         }
     }
