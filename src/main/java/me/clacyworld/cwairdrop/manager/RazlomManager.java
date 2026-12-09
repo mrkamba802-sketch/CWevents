@@ -7,6 +7,9 @@ import me.clacyworld.cwairdrop.util.WorldGuardHook;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -16,7 +19,9 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Spider;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -44,6 +49,7 @@ public final class RazlomManager {
     private final WorldGuardHook worldGuard;
     private final org.bukkit.configuration.file.FileConfiguration config;
     private final LootTable lootTable;
+    private final NamespacedKey riftSpiderKey;
     private final Random random = new Random();
     private final BossBar bossBar = Bukkit.createBossBar("", BarColor.RED, BarStyle.SOLID);
     private Session active;
@@ -55,6 +61,7 @@ public final class RazlomManager {
         this.worldGuard = worldGuard;
         this.config = config;
         this.lootTable = lootTable;
+        this.riftSpiderKey = new NamespacedKey(plugin, "rift_spider");
         scheduleAutomaticStarts();
     }
 
@@ -310,6 +317,63 @@ public final class RazlomManager {
         }, 1L, 1L);
     }
 
+    private void spawnRiftSpiders(Session session) {
+        World world = session.center.getWorld();
+        int requested = 2 + random.nextInt(4);
+        int spawned = 0;
+        int attempts = 0;
+        int maximumAttempts = requested * 20;
+        String displayName = config.getString(
+                "rift.spiders.name", "&8&lОбитатели разлома");
+
+        while (spawned < requested && attempts++ < maximumAttempts) {
+            if (session.riftHeadings.isEmpty()
+                    || session.riftSurfaceHeights.size() != session.riftHeadings.size()) {
+                break;
+            }
+
+            int step = random.nextInt(session.riftHeadings.size());
+            double angle = session.riftHeadings.get(step);
+            int x = (int) Math.round(session.center.getX() + Math.cos(angle) * step);
+            int z = (int) Math.round(session.center.getZ() + Math.sin(angle) * step);
+            int feetY = session.riftSurfaceHeights.get(step) - 1;
+            if (feetY <= world.getMinHeight() || feetY + 1 >= world.getMaxHeight()) {
+                continue;
+            }
+
+            Location spawn = new Location(world, x + 0.5, feetY, z + 0.5);
+            if (!spawn.getBlock().isPassable()
+                    || !spawn.clone().add(0.0, 1.0, 0.0).getBlock().isPassable()
+                    || worldGuard.isProtected(spawn)) {
+                continue;
+            }
+
+            Spider spider = world.spawn(spawn, Spider.class);
+            spider.setCustomName(Text.legacy(displayName));
+            spider.setCustomNameVisible(true);
+            spider.setPersistent(true);
+            spider.setRemoveWhenFarAway(false);
+            AttributeInstance maxHealth = spider.getAttribute(Attribute.MAX_HEALTH);
+            if (maxHealth != null) {
+                maxHealth.setBaseValue(40.0);
+            }
+            spider.setHealth(40.0);
+            AttributeInstance attackDamage = spider.getAttribute(Attribute.ATTACK_DAMAGE);
+            if (attackDamage != null) {
+                attackDamage.setBaseValue(4.0);
+            }
+            spider.getPersistentDataContainer().set(
+                    riftSpiderKey, PersistentDataType.BYTE, (byte) 1);
+            session.riftSpiders.add(spider);
+            spawned++;
+        }
+
+        if (spawned < requested) {
+            plugin.getLogger().warning("В разломе удалось разместить только "
+                    + spawned + " из " + requested + " пауков.");
+        }
+    }
+
     private void buildRiftGeometry(Session session) {
         World world = session.center.getWorld();
         int length = Math.max(10, Math.min(100, config.getInt("rift.length", 45)));
@@ -322,12 +386,14 @@ public final class RazlomManager {
         double centerX = session.center.getX();
         double centerZ = session.center.getZ();
         Set<BlockPos> walls = new HashSet<>();
+        session.riftSurfaceHeights.clear();
 
         for (int step = 0; step < length; step++) {
             double angle = session.riftHeadings.get(step);
             int x = (int) Math.round(centerX + Math.cos(angle) * step);
             int z = (int) Math.round(centerZ + Math.sin(angle) * step);
             int surfaceY = world.getHighestBlockYAt(x, z);
+            session.riftSurfaceHeights.add(surfaceY);
             if (surfaceY <= minimumY) {
                 continue;
             }
@@ -411,7 +477,8 @@ public final class RazlomManager {
         }
         session.phase = Phase.ACTIVE;
         session.activeRemaining = (int) Math.min(Integer.MAX_VALUE,
-                Math.max(60L, config.getLong("lifetime-seconds", 3600L)));
+                Math.max(60L, config.getLong("lifetime-seconds", 3000L)));
+        spawnRiftSpiders(session);
         broadcast("messages.opened", "");
         updateBossBar(session);
         session.activeTask = Bukkit.getScheduler().runTaskTimer(plugin,
@@ -506,6 +573,12 @@ public final class RazlomManager {
         for (Location ore : new ArrayList<>(session.unstableOres)) {
             session.unstableOres.remove(ore);
         }
+        for (Spider spider : session.riftSpiders) {
+            if (spider.isValid()) {
+                spider.remove();
+            }
+        }
+        session.riftSpiders.clear();
         for (ChunkState state : session.chunks.values()) {
             try {
                 if (state.chunk().isForceLoaded() != state.wasForceLoaded()) {
@@ -596,6 +669,11 @@ public final class RazlomManager {
 
     public boolean hasActiveEvent() {
         return active != null;
+    }
+
+    public boolean isRiftSpider(org.bukkit.entity.Entity entity) {
+        return entity instanceof Spider spider
+                && spider.getPersistentDataContainer().has(riftSpiderKey, PersistentDataType.BYTE);
     }
 
     public boolean hasQuarantineActive() {
@@ -733,6 +811,8 @@ public final class RazlomManager {
         private BukkitTask activeTask;
         private BukkitTask collapseTask;
         private final NavigableMap<Integer, List<BlockPos>> layers = new TreeMap<>();
+        private final List<Integer> riftSurfaceHeights = new ArrayList<>();
+        private final List<Spider> riftSpiders = new ArrayList<>();
         private List<BlockPos> generationQueue = List.of();
         private int generationIndex;
         private final Map<BlockPos, Material> oreAt = new HashMap<>();
