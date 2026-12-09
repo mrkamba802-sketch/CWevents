@@ -448,10 +448,14 @@ public final class AirDropManager {
                 Drowned drowned = session.world().spawn(spawn, Drowned.class);
                 // Оба держат трезубцы. Первый появляется дальше и начинает с бросков,
                 // второй появляется вплотную и вступает в ближний бой.
+                // Первый держит трезубец в основной руке и использует дальнюю атаку.
+                // Второй держит трезубец во второй руке и остаётся ближним бойцом.
+                Material mainHand = index == 0 ? Material.TRIDENT : Material.AIR;
+                Material offHand = index == 0 ? null : Material.TRIDENT;
                 equipGuard(drowned,
                         Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE,
                         Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS,
-                        Material.TRIDENT, null, null, null);
+                        mainHand, offHand, null, null);
                 guard = drowned;
             } else {
                 Zombie zombie = session.world().spawn(spawn, Zombie.class);
