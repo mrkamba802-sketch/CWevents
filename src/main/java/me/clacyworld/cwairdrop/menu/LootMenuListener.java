@@ -51,21 +51,26 @@ public final class LootMenuListener implements Listener {
                 double step = Math.max(0.01,
                         plugin.getConfig().getDouble("loot.gui.chance-step", 1.0));
                 if (lootTable.adjustChance(key, step)) {
-                    player.sendMessage(Text.component("&aШанс " + key + " увеличен на "
-                            + format(step) + "%. Теперь: " + format(lootTable.getChance(key)) + "%."));
+                    sendConfigured(player, "messages.loot-menu-chance-up",
+                            "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%.",
+                            key, format(lootTable.getChance(key)));
                 }
                 reopen(player, holder.getPage());
             } else if (event.getClick() == ClickType.LEFT) {
                 double step = Math.max(0.01,
                         plugin.getConfig().getDouble("loot.gui.chance-step", 1.0));
                 if (lootTable.adjustChance(key, -step)) {
-                    player.sendMessage(Text.component("&eШанс " + key + " уменьшен на "
-                            + format(step) + "%. Теперь: " + format(lootTable.getChance(key)) + "%."));
+                    sendConfigured(player, "messages.loot-menu-chance-down",
+                            "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%.",
+                            key, format(lootTable.getChance(key)));
                 }
                 reopen(player, holder.getPage());
-            } else if (event.getClick() == ClickType.MIDDLE) {
+            } else if (event.getClick() == ClickType.MIDDLE
+                    || event.getClick() == ClickType.SHIFT_LEFT
+                    || event.getClick() == ClickType.SHIFT_RIGHT) {
                 if (lootTable.remove(key)) {
-                    player.sendMessage(Text.component("&cПредмет " + key + " удалён из таблицы лута."));
+                    sendConfigured(player, "messages.loot-menu-removed",
+                            "&cПредмет &f%item% &cудалён из таблицы лута.", key, "");
                 }
                 reopen(player, holder.getPage());
             }
@@ -83,8 +88,9 @@ public final class LootMenuListener implements Listener {
             if (key == null) {
                 player.sendMessage(Text.component("&cВозьмите предмет в основную руку."));
             } else {
-                player.sendMessage(Text.component("&aПредмет добавлен в лут под именем &f" + key
-                        + "&a с шансом &f" + format(defaultChance) + "%&a."));
+                sendConfigured(player, "messages.loot-menu-added",
+                        "&aПредмет &f%item% &aдобавлен с шансом &f%chance%%.",
+                        key, format(defaultChance));
             }
             reopen(player, holder.getPage());
         } else if (rawSlot == LootMenu.NEXT_SLOT) {
@@ -97,6 +103,14 @@ public final class LootMenuListener implements Listener {
         if (event.getView().getTopInventory().getHolder() instanceof LootMenuHolder) {
             event.setCancelled(true);
         }
+    }
+
+    private void sendConfigured(Player player, String path, String fallback,
+                                String item, String chance) {
+        String message = plugin.getConfig().getString(path, fallback)
+                .replace("%item%", item)
+                .replace("%chance%", chance);
+        player.sendMessage(Text.component(plugin.getConfig().getString("messages.prefix", "") + message));
     }
 
     private void reopen(Player player, int page) {
