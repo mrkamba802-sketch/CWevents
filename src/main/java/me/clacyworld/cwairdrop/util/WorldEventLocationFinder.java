@@ -35,23 +35,31 @@ public final class WorldEventLocationFinder {
 
         // Детерминированный резервный поиск вокруг спавна уменьшает шанс отказа,
         // если большая часть случайных кандидатов попала в приватные регионы.
-        int maxRing = Math.max(8, (int) Math.min(256, radius / 16.0));
-        for (int ring = 1; ring <= maxRing; ring++) {
+        int maxRing = Math.max(8, (int) Math.min(64, radius / 16.0));
+        int fallbackChecks = 0;
+        int maximumFallbackChecks = 512;
+        for (int ring = 1; ring <= maxRing && fallbackChecks < maximumFallbackChecks; ring++) {
             int offset = ring * 16;
-            for (int i = -ring; i <= ring; i++) {
+            for (int i = -ring; i <= ring && fallbackChecks < maximumFallbackChecks; i++) {
                 Location safe = validateColumn(world, worldGuard,
                         (int) Math.floor(centerX) + i * 16, (int) Math.floor(centerZ) - offset);
+                fallbackChecks++;
                 if (safe != null) return safe;
+                if (fallbackChecks >= maximumFallbackChecks) break;
                 safe = validateColumn(world, worldGuard,
                         (int) Math.floor(centerX) + i * 16, (int) Math.floor(centerZ) + offset);
+                fallbackChecks++;
                 if (safe != null) return safe;
             }
-            for (int i = -ring + 1; i < ring; i++) {
+            for (int i = -ring + 1; i < ring && fallbackChecks < maximumFallbackChecks; i++) {
                 Location safe = validateColumn(world, worldGuard,
                         (int) Math.floor(centerX) - offset, (int) Math.floor(centerZ) + i * 16);
+                fallbackChecks++;
                 if (safe != null) return safe;
+                if (fallbackChecks >= maximumFallbackChecks) break;
                 safe = validateColumn(world, worldGuard,
                         (int) Math.floor(centerX) + offset, (int) Math.floor(centerZ) + i * 16);
+                fallbackChecks++;
                 if (safe != null) return safe;
             }
         }
