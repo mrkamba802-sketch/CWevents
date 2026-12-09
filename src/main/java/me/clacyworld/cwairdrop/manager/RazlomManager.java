@@ -170,10 +170,11 @@ public final class RazlomManager {
             player.playSound(player.getLocation(), Sound.BLOCK_GRAVEL_BREAK,
                     (float) config.getDouble("precursor.gravel-sound-volume", 0.9), 0.85f);
 
-            if (elapsedSeconds % nauseaInterval < pulseInterval) {
+            if (elapsedSeconds - session.lastNauseaPulse >= nauseaInterval) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.NAUSEA, nauseaDuration, 0, true, false, true
                 ));
+                session.lastNauseaPulse = elapsedSeconds;
             }
             if (random.nextDouble() < shakeChance) {
                 Vector velocity = player.getVelocity();
@@ -629,6 +630,7 @@ public final class RazlomManager {
         private final Location center;
         private final int warningTotal;
         private int warningRemaining;
+        private int lastNauseaPulse;
         private int activeRemaining;
         private Phase phase = Phase.WARNING;
         private BukkitTask warningTask;
