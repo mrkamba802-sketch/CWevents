@@ -69,8 +69,15 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
                             ? airDropManager.teleportToDrop(player)
                             : razlomManager.teleportToCenter(player);
                     if (teleported) {
-                        sendConfigured(sender, "messages.tp-success",
-                                "&aВы телепортированы к событию.");
+                        if (event.equals("razlom")) {
+                            sender.sendMessage(Text.component(
+                                    razlomManager.getConfig().getString("messages.prefix", "")
+                                            + razlomManager.getConfig().getString("messages.tp-success",
+                                            "&aВы телепортированы к эпицентру разлома.")));
+                        } else {
+                            sendConfigured(sender, "messages.tp-success",
+                                    "&aВы телепортированы к аирдропу.");
+                        }
                     } else if (event.equals("razlom")) {
                         sender.sendMessage(Text.component(razlomManager.getConfig().getString("messages.prefix", "")
                                 + razlomManager.getConfig().getString("messages.no-event",
