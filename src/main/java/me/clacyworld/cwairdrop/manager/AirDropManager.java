@@ -470,10 +470,10 @@ public final class AirDropManager {
                     "mini-events.guard-name", "&cОхранник груза");
             guard.setCustomName(Text.legacy(guardName));
             guard.setCustomNameVisible(true);
-            guard.setRemoveWhenFarAway(false);
             guard.setPersistent(true);
             if (guard instanceof Mob mob) {
                 mob.setCanPickupItems(false);
+                mob.setRemoveWhenFarAway(false);
             }
 
             configureGuardStats(guard, health, damage);
