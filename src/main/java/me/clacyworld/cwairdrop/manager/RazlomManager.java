@@ -99,21 +99,16 @@ public final class RazlomManager {
             return false;
         }
 
-        Location spawn = world.getSpawnLocation();
-        Location center = WorldEventLocationFinder.findSurface(
-                world, worldGuard,
-                spawn.getX(), spawn.getZ(),
-                Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0)),
-                Math.max(100, config.getInt("spawn.max-attempts", 1600))
-        );
-        if (center == null) {
+        RiftCandidate candidate = findSafeRiftCandidate(world);
+        if (candidate == null) {
             broadcast("messages.start-failed", "");
-            plugin.getLogger().warning("Не найдена безопасная точка разлома в мире world вне WorldGuard-регионов.");
+            plugin.getLogger().warning("Не найдена безопасная полоса для разлома в мире world вне WorldGuard-регионов.");
             return false;
         }
+        Location center = candidate.center();
 
         int warningSeconds = Math.max(1, config.getInt("precursor.warning-seconds", 120));
-        Session session = new Session(center, warningSeconds);
+        Session session = new Session(center, warningSeconds, candidate.headings());
         active = session;
 
         String startMessage = config.getString("messages.start",
@@ -128,6 +123,74 @@ public final class RazlomManager {
         updateBossBar(session);
         session.warningTask = Bukkit.getScheduler().runTaskTimer(plugin,
                 () -> tickWarning(session), 20L, 20L);
+        return true;
+    }
+
+    private RiftCandidate findSafeRiftCandidate(World world) {
+        Location spawn = world.getSpawnLocation();
+        double radius = Math.max(1.0, config.getDouble("spawn.search-radius", 5000.0));
+        int configuredAttempts = Math.max(100, config.getInt("spawn.max-attempts", 1600));
+        int length = Math.max(10, Math.min(100, config.getInt("rift.length", 45)));
+        int width = Math.max(1, Math.min(9, config.getInt("rift.width-max", 5)));
+        int minimumY = Math.max(world.getMinHeight(), config.getInt("rift.minimum-y", -50));
+
+        for (int attempt = 0; attempt < 20; attempt++) {
+            Location center = WorldEventLocationFinder.findSurface(
+                    world, worldGuard, spawn.getX(), spawn.getZ(),
+                    radius, Math.max(100, configuredAttempts / 4));
+            if (center == null) {
+                return null;
+            }
+
+            List<Double> headings = createRiftHeadings(length);
+            if (isRiftFootprintOutsideRegions(world, center, headings, width, minimumY)) {
+                return new RiftCandidate(center, headings);
+            }
+        }
+        return null;
+    }
+
+    private List<Double> createRiftHeadings(int length) {
+        List<Double> headings = new ArrayList<>();
+        double angle = random.nextDouble() * Math.PI * 2.0;
+        double curve = (random.nextDouble() - 0.5) * 0.035;
+        for (int step = 0; step < length; step++) {
+            angle += curve + (random.nextDouble() - 0.5) * 0.025;
+            headings.add(angle);
+        }
+        return List.copyOf(headings);
+    }
+
+    /**
+     * Проверяет все столбцы будущей трещины на поверхности, в середине высоты и у дна.
+     * Если хотя бы часть каньона заходит в приват, выбирается другой эпицентр.
+     */
+    private boolean isRiftFootprintOutsideRegions(World world, Location center,
+                                                  List<Double> headings, int width,
+                                                  int minimumY) {
+        double centerX = center.getX();
+        double centerZ = center.getZ();
+        for (int step = 0; step < headings.size(); step++) {
+            double angle = headings.get(step);
+            int x = (int) Math.round(centerX + Math.cos(angle) * step);
+            int z = (int) Math.round(centerZ + Math.sin(angle) * step);
+            int surfaceY = world.getHighestBlockYAt(x, z);
+            if (surfaceY <= minimumY) {
+                continue;
+            }
+
+            for (int index = 0; index < width; index++) {
+                double offset = index - (width - 1) / 2.0;
+                int blockX = x + (int) Math.round(-Math.sin(angle) * offset);
+                int blockZ = z + (int) Math.round(Math.cos(angle) * offset);
+                int middleY = minimumY + (surfaceY - minimumY) / 2;
+                if (worldGuard.isProtected(new Location(world, blockX, surfaceY, blockZ))
+                        || worldGuard.isProtected(new Location(world, blockX, middleY, blockZ))
+                        || worldGuard.isProtected(new Location(world, blockX, minimumY, blockZ))) {
+                    return false;
+                }
+            }
+        }
         return true;
     }
 
@@ -238,14 +301,12 @@ public final class RazlomManager {
         int bottomWidth = Math.max(1, topWidth - 2);
         int minimumY = Math.max(world.getMinHeight(), config.getInt("rift.minimum-y", -50));
 
-        double angle = random.nextDouble() * Math.PI * 2.0;
-        double curve = (random.nextDouble() - 0.5) * 0.035;
         double centerX = session.center.getX();
         double centerZ = session.center.getZ();
         Set<BlockPos> walls = new HashSet<>();
 
         for (int step = 0; step < length; step++) {
-            angle += curve + (random.nextDouble() - 0.5) * 0.025;
+            double angle = session.riftHeadings.get(step);
             int x = (int) Math.round(centerX + Math.cos(angle) * step);
             int z = (int) Math.round(centerZ + Math.sin(angle) * step);
             int surfaceY = world.getHighestBlockYAt(x, z);
@@ -623,12 +684,16 @@ public final class RazlomManager {
     private record BlockPos(int x, int y, int z) {
     }
 
+    private record RiftCandidate(Location center, List<Double> headings) {
+    }
+
     private record ChunkState(Chunk chunk, boolean wasForceLoaded) {
     }
 
     private static final class Session {
         private final Location center;
         private final int warningTotal;
+        private final List<Double> riftHeadings;
         private int warningRemaining;
         private int lastNauseaPulse;
         private int activeRemaining;
@@ -649,10 +714,11 @@ public final class RazlomManager {
         private int collapseLayerIndex;
         private List<Integer> sortedLayers = List.of();
 
-        private Session(Location center, int warningSeconds) {
+        private Session(Location center, int warningSeconds, List<Double> riftHeadings) {
             this.center = center.clone();
             this.warningTotal = warningSeconds;
             this.warningRemaining = warningSeconds;
+            this.riftHeadings = riftHeadings;
         }
     }
 }
