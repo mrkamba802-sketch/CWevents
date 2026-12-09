@@ -176,18 +176,26 @@ public final class RazlomManager {
             int x = (int) Math.round(centerX + Math.cos(angle) * step);
             int z = (int) Math.round(centerZ + Math.sin(angle) * step);
             int surfaceY = world.getHighestBlockYAt(x, z);
-            if (surfaceY <= minimumY) {
-                continue;
+            if (surfaceY <= minimumY || world.getBiome(x, surfaceY, z).name().contains("OCEAN")) {
+                return false;
             }
 
             for (int index = 0; index < width; index++) {
                 double offset = index - (width - 1) / 2.0;
                 int blockX = x + (int) Math.round(-Math.sin(angle) * offset);
                 int blockZ = z + (int) Math.round(Math.cos(angle) * offset);
-                int middleY = minimumY + (surfaceY - minimumY) / 2;
-                if (worldGuard.isProtected(new Location(world, blockX, surfaceY, blockZ))
-                        || worldGuard.isProtected(new Location(world, blockX, middleY, blockZ))
-                        || worldGuard.isProtected(new Location(world, blockX, minimumY, blockZ))) {
+                Location surface = new Location(world, blockX + 0.5, surfaceY + 1.0, blockZ + 0.5);
+                if (!world.getWorldBorder().isInside(surface)) {
+                    return false;
+                }
+
+                // Защищаем не только поверхность и дно, но и вертикальные приватные участки.
+                for (int checkY = minimumY; checkY <= surfaceY; checkY += 8) {
+                    if (worldGuard.isProtected(new Location(world, blockX, checkY, blockZ))) {
+                        return false;
+                    }
+                }
+                if (worldGuard.isProtected(new Location(world, blockX, surfaceY, blockZ))) {
                     return false;
                 }
             }
