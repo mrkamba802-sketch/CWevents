@@ -25,6 +25,8 @@ import org.bukkit.entity.Firework;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -257,17 +259,17 @@ public final class AirDropManager {
         updateHologram(session);
     }
 
-    private ArmorStand spawnHologramLine(Location location, String text) {
-        ArmorStand stand = location.getWorld().spawn(location, ArmorStand.class);
-        stand.setInvisible(true);
-        stand.setMarker(true);
-        stand.setGravity(false);
-        stand.setInvulnerable(true);
-        stand.setSilent(true);
-        stand.setPersistent(false);
-        stand.setCustomName(Text.legacy(text));
-        stand.setCustomNameVisible(true);
-        return stand;
+    private TextDisplay spawnHologramLine(Location location, String text) {
+        TextDisplay display = location.getWorld().spawn(location, TextDisplay.class);
+        display.setBillboard(Display.Billboard.CENTER);
+        display.setAlignment(TextDisplay.TextAlignment.CENTER);
+        display.setDefaultBackground(false);
+        display.setSeeThrough(true);
+        display.setShadowed(true);
+        display.setInvulnerable(true);
+        display.setPersistent(false);
+        display.setText(Text.legacy(text));
+        return display;
     }
 
     private void tickCapture(AirDropSession session) {
@@ -328,7 +330,7 @@ public final class AirDropManager {
                     "&eДо открытия: &f%seconds% сек.");
             text = text.replace("%seconds%", Integer.toString(Math.max(0, session.captureRemaining)));
         }
-        session.hologramTimer.setCustomName(Text.legacy(text));
+        session.hologramTimer.setText(Text.legacy(text));
     }
 
     private void applyGlowing(AirDropSession session) {
@@ -558,7 +560,7 @@ public final class AirDropManager {
         if (session.hologramTimer != null && session.hologramTimer.isValid()) {
             String text = config.getString("hologram.self-destruct",
                     "&cСамоуничтожение через &f%seconds% сек.!");
-            session.hologramTimer.setCustomName(Text.legacy(
+            session.hologramTimer.setText(Text.legacy(
                     text.replace("%seconds%", Integer.toString(Math.max(0, session.selfDestructRemaining)))
             ));
         }
@@ -870,8 +872,8 @@ public final class AirDropManager {
         private int guardsSpawned;
 
         private Phase phase = Phase.DESCENT;
-        private ArmorStand hologramTitle;
-        private ArmorStand hologramTimer;
+        private TextDisplay hologramTitle;
+        private TextDisplay hologramTimer;
         private FallingBlock movingBarrel;
         private BukkitTask lootTask;
         private List<ItemStack> lootItems = List.of();
