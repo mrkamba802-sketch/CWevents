@@ -59,6 +59,21 @@ loot:
   gui:
     title: "&8Настройка лута аирдропа"
     chance-step: 1.0
+    previous-button-name: "&eПредыдущая страница"
+    previous-button-lore: "&7Перейти назад"
+    close-button-name: "&cЗакрыть меню"
+    close-button-lore: "&7Закрыть инвентарь"
+    add-button-name: "&aДобавить предмет из руки"
+    add-button-lore:
+      - "&7Возьмите предмет в основную руку."
+      - "&7Нажмите сюда, чтобы добавить его."
+      - "&7Шанс по умолчанию: &f%chance%%"
+    next-button-name: "&eСледующая страница"
+    next-button-lore: "&7Перейти вперёд"
+    entry-chance-lore: "&eШанс появления: &f%chance%%"
+    entry-increase-lore: "&aПКМ &7— увеличить шанс"
+    entry-decrease-lore: "&cЛКМ &7— уменьшить шанс"
+    entry-remove-lore: "&6Колесо мыши / Shift+ЛКМ &7— удалить"
   items:
     netherite_ingot:
       material: NETHERITE_INGOT
@@ -143,3 +158,7 @@ messages:
   loot-invalid-chance: "&cУкажите число от 0 до 100."
   loot-create-usage: "&eИспользование: /cwairdrop create loot <шанс 0-100>"
   loot-menu-usage: "&eИспользование: /cwairdrop loot menu"
+  loot-menu-chance-up: "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%."
+  loot-menu-chance-down: "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%."
+  loot-menu-removed: "&cПредмет &f%item% &cудалён из таблицы лута."
+  loot-menu-added: "&aПредмет &f%item% &aдобавлен с шансом &f%chance%%."
