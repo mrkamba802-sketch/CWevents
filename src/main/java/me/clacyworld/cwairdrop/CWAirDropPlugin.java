@@ -270,6 +270,23 @@ public final class CWAirDropPlugin extends JavaPlugin {
             YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
             razlomConfig.setDefaults(defaults);
             razlomConfig.options().copyDefaults(true);
+
+            // Однократное обновление старого razlom.yml до новых параметров.
+            // Пользовательские значения отличаются от старых стандартов и сохраняются.
+            boolean legacyConfig = !razlomConfig.getKeys(false).contains("config-version")
+                    || razlomConfig.getInt("config-version", 1) < 2;
+            if (legacyConfig) {
+                if (razlomConfig.getLong("lifetime-seconds", 3600L) == 3600L) {
+                    razlomConfig.set("lifetime-seconds", 3000L);
+                }
+                if (razlomConfig.getInt("precursor.warning-seconds", 120) == 120) {
+                    razlomConfig.set("precursor.warning-seconds", 180);
+                }
+                if (Math.abs(razlomConfig.getDouble("rift.ore-wall-chance", 25.0) - 25.0) < 0.0001) {
+                    razlomConfig.set("rift.ore-wall-chance", 18.0);
+                }
+                razlomConfig.set("config-version", 2);
+            }
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить значения по умолчанию razlom.yml: "
