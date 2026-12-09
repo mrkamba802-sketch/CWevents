@@ -626,12 +626,17 @@ public final class RazlomManager {
     }
 
     public String getStatus() {
-        if (active == null) return "неактивен";
+        if (active == null) {
+            return config.getString("status.inactive", "неактивен");
+        }
         return switch (active.phase) {
-            case WARNING -> "предвестники: " + active.warningRemaining + " сек.";
-            case GENERATING -> "генерация разлома";
-            case ACTIVE -> "карантин: " + formatTime(active.activeRemaining);
-            case COLLAPSING -> "схлопывание";
+            case WARNING -> config.getString("status.warning",
+                    "предвестники: %seconds% сек.")
+                    .replace("%seconds%", Integer.toString(active.warningRemaining));
+            case GENERATING -> config.getString("status.generating", "генерация разлома");
+            case ACTIVE -> config.getString("status.active", "карантин: %time%")
+                    .replace("%time%", formatTime(active.activeRemaining));
+            case COLLAPSING -> config.getString("status.collapsing", "схлопывание");
         };
     }
 
@@ -641,10 +646,10 @@ public final class RazlomManager {
                     + config.getString("messages.no-event", "&cСейчас нет активного разлома.")));
             return;
         }
-        sender.sendMessage(Text.component(config.getString("messages.prefix", "")
-                + "&fРазлом: &e" + active.center.getBlockX() + ", "
-                + active.center.getBlockY() + ", " + active.center.getBlockZ()
-                + " &7| &e" + getStatus()));
+        String message = config.getString("messages.status-active",
+                "&fРазлом: &e%x%, %y%, %z% &7| &e%status%");
+        message = coordinates(message, active.center).replace("%status%", getStatus());
+        sender.sendMessage(Text.component(config.getString("messages.prefix", "") + message));
     }
 
     public void shutdown() {
