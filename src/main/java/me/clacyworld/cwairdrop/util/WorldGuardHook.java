@@ -28,7 +28,6 @@ public final class WorldGuardHook {
     private Method getApplicableRegionsMethod;
     private Method getRegionsMethod;
     private Method getRegionIdMethod;
-    private Class<?> worldEditLocationClass;
 
     public WorldGuardHook(Plugin owner) {
         this.logger = owner.getLogger();
@@ -63,8 +62,12 @@ public final class WorldGuardHook {
                 }
             }
             return false;
-        } catch (ReflectiveOperationException | LinkageError exception) {
+        } catch (ReflectiveOperationException exception) {
             logFailure(exception);
+            available = false;
+            return true;
+        } catch (LinkageError error) {
+            logFailure(error);
             available = false;
             return true;
         }
@@ -93,7 +96,7 @@ public final class WorldGuardHook {
             adaptLocationMethod = adapterClass.getMethod("adapt", Location.class);
             Object query = regionContainer.getClass().getMethod("createQuery").invoke(regionContainer);
 
-            worldEditLocationClass = Class.forName("com.sk89q.worldedit.util.Location");
+            Class<?> worldEditLocationClass = Class.forName("com.sk89q.worldedit.util.Location");
             Class<?> regionQueryClass =
                     Class.forName("com.sk89q.worldguard.protection.regions.RegionQuery");
             getApplicableRegionsMethod = regionQueryClass
@@ -109,8 +112,11 @@ public final class WorldGuardHook {
 
             regionQuery = query;
             available = true;
-        } catch (ReflectiveOperationException | LinkageError exception) {
+        } catch (ReflectiveOperationException exception) {
             logFailure(exception);
+            available = false;
+        } catch (LinkageError error) {
+            logFailure(error);
             available = false;
         }
     }
