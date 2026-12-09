@@ -1,0 +1,125 @@
+# CW-AirDrop by ClacyWorld
+# Время открытия и события задаётся в секундах, период автостарта — в минутах.
+
+auto:
+  enabled: true
+  interval-minutes: 120
+  start-delay-seconds: 60
+
+spawn:
+  world: "world"
+  # Центр поиска. Если параметр не задан, будет использоваться точка спавна мира.
+  center-x: 0.0
+  center-z: 0.0
+  search-radius: 5000
+  max-attempts: 120
+  drop-height: 40
+  descent-seconds: 30
+  crate-material: "CRYING_OBSIDIAN"
+
+protection:
+  radius: 30.0
+  glowing-radius: 15.0
+  capture-player-radius: 10.0
+  mini-event-radius: 8.0
+  actionbar: "&cВ зоне аирдропа запрещены команды, перлы, хорусы и изменение блоков!"
+
+event:
+  lifetime-seconds: 2700
+  capture-seconds: 180
+  glow-interval-seconds: 5
+  glow-duration-seconds: 6
+  mini-event-interval-seconds: 40
+  self-destruct-countdown-seconds: 10
+  ascent-height: 25.0
+  ascent-seconds: 3
+  loot-fountain-seconds: 5
+  loot-burst-interval-ticks: 5
+
+hologram:
+  title: "&c&lТАИНСТВЕННЫЙ ГРУЗ"
+  waiting: "&7Ожидание игроков рядом..."
+  countdown: "&eДо открытия: &f%seconds% сек."
+  self-destruct: "&cСамоуничтожение через &f%seconds% сек.!"
+
+bossbar:
+  title: "&cАирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
+
+loot:
+  items:
+    netherite_ingot:
+      material: NETHERITE_INGOT
+      chance: 4.0
+      amount:
+        min: 1
+        max: 1
+      name: "&dСлиток древнего незерита"
+      lore:
+        - "&7Редкая награда аирдропа."
+      enchantments: {}
+    diamond:
+      material: DIAMOND
+      chance: 30.0
+      amount:
+        min: 2
+        max: 6
+      name: "&bАлмазы"
+      lore:
+        - "&7Добыча из таинственного груза."
+      enchantments: {}
+    golden_apple:
+      material: GOLDEN_APPLE
+      chance: 22.0
+      amount:
+        min: 1
+        max: 3
+      name: "&6Золотые яблоки"
+      lore:
+        - "&7Береги эту награду."
+      enchantments: {}
+    enchanted_book:
+      material: ENCHANTED_BOOK
+      chance: 12.0
+      amount:
+        min: 1
+        max: 1
+      name: "&5Древняя книга"
+      lore:
+        - "&7Магия из таинственного груза."
+      enchantments:
+        sharpness: 5
+    totem:
+      material: TOTEM_OF_UNDYING
+      chance: 3.0
+      amount:
+        min: 1
+        max: 1
+      name: "&eТотем хранителя"
+      lore:
+        - "&7Очень редкая награда."
+      enchantments: {}
+
+messages:
+  prefix: "&8[&cАирдроп&8] "
+  start: "&fНад миром замечен таинственный груз! Координаты: &e%x%, %y%, %z%&f."
+  start-failed: "&cНе удалось найти безопасное место для груза. Проверьте мир и радиус поиска."
+  already-running: "&cСобытие уже запущено."
+  no-event: "&cСейчас активного аирдропа нет."
+  landed: "&fГруз приземлился! Захватите территорию и дождитесь открытия."
+  opened: "&aГруз вскрыт! Начался фонтан лута."
+  opened-finished: "&aАирдроп завершён. Забирайте добычу!"
+  timeout-start: "&cГруз не был захвачен. Самоуничтожение через &f%seconds%&c сек.!"
+  timeout-tick: "&cСамоуничтожение груза через &f%seconds%&c сек.!"
+  timeout-finished: "&fНикто не смог захватить груз... Он вознесся обратно в небеса!"
+  tp-success: "&aВы телепортированы к аирдропу."
+  admin-only: "&cЭта команда доступна только администраторам."
+  player-only: "&cЭту команду может выполнить только игрок."
+  help:
+    - "&8&m--------------------------------"
+    - "&c&lCW-AirDrop &7— команды"
+    - "&e/cwairdrop start &7— запустить событие"
+    - "&e/cwairdrop tp &7— телепортироваться к грузу"
+    - "&e/cwairdrop status &7— статус события"
+    - "&8&m--------------------------------"
+  status-active: "&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
+  status-inactive: "&7Сейчас нет активного аирдропа."
