@@ -75,7 +75,7 @@ public final class LootMenu {
 
         inventory.setItem(PREVIOUS_SLOT,
                 button(Material.ARROW,
-                        plugin.getConfig().getString("loot.gui.previous-button-name", "&eПредыдущая страница"),
+                        lootTable.getConfig().getString("loot.gui.previous-button-name", "&eПредыдущая страница"),
                         List.of(plugin.getConfig().getString("loot.gui.previous-button-lore", "&7Перейти назад"))));
         inventory.setItem(CLOSE_SLOT,
                 button(Material.BARRIER,
