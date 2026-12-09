@@ -1,8 +1,9 @@
 # CW-AirDrop — мировой ивент «Тектонический разлом».
 # Этот файл содержит настройки разлома и его независимую таблицу лута.
 
+config-version: 2
 enabled: true
-lifetime-seconds: 3600
+lifetime-seconds: 3000
 
 auto:
   enabled: true
@@ -14,7 +15,7 @@ spawn:
   max-attempts: 1600
 
 precursor:
-  warning-seconds: 120
+  warning-seconds: 180
   pulse-interval-seconds: 15
   effect-radius: 150.0
   nausea-interval-seconds: 40
@@ -30,8 +31,15 @@ rift:
   width-max: 5
   minimum-y: -50
   blocks-per-tick: 400
-  ore-wall-chance: 25.0
+  ore-wall-chance: 18.0
   ancient-debris-chance: 2.0
+  spiders:
+    min-count: 2
+    max-count: 5
+    health: 40.0
+    attack-damage: 4.0
+    name: "&8&lОбитатели разлома"
+    effect-duration-seconds: 6
   ore-materials:
     - DEEPSLATE_DIAMOND_ORE
     - DEEPSLATE_EMERALD_ORE
@@ -45,15 +53,19 @@ quarantine:
   actionbar-message: "&cРазлом: команды, строительство, трезубцы, элитры и фейерверки запрещены."
 
 instability:
-  ordinary-chance: 65.0
-  gas-chance: 15.0
-  micro-explosion-chance: 10.0
-  jackpot-chance: 10.0
-  gas-duration-seconds: 4
-  micro-explosion-delay-ticks: 30
-  micro-explosion-power: 2.0
-  jackpot-multiplier-min: 2
-  jackpot-multiplier-max: 3
+  # Каждый шанс проверяется отдельно; если совпало несколько событий, применится каждое.
+  poison-chance: 19.0
+  blindness-chance: 17.0
+  triple-drop-chance: 24.0
+  explosion-chance: 28.0
+  silverfish-chance: 49.0
+  poison-duration-seconds: 8
+  poison-amplifier: 3
+  blindness-duration-seconds: 8
+  blindness-amplifier: 1
+  explosion-delay-ticks: 30
+  explosion-power: 3.0
+  silverfish-name: "&8Чешуйница разлома"
 
 collapse:
   warning-seconds: 60
