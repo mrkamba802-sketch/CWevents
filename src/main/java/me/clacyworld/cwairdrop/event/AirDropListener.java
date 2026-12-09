@@ -12,6 +12,10 @@ import org.bukkit.block.data.Openable;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Projectile;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -21,6 +25,7 @@ import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
@@ -46,10 +51,36 @@ public final class AirDropListener implements Listener {
 
     private final JavaPlugin plugin;
     private final AirDropManager manager;
+    private final NamespacedKey guardDamageKey;
 
     public AirDropListener(JavaPlugin plugin, AirDropManager manager) {
         this.plugin = plugin;
         this.manager = manager;
+        this.guardDamageKey = new NamespacedKey(plugin, "airdrop_guard_damage");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onGuardDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player)) {
+            return;
+        }
+
+        LivingEntity attacker = null;
+        if (event.getDamager() instanceof LivingEntity living) {
+            attacker = living;
+        } else if (event.getDamager() instanceof Projectile projectile
+                && projectile.getShooter() instanceof LivingEntity living) {
+            attacker = living;
+        }
+        if (attacker == null) {
+            return;
+        }
+
+        Double configuredDamage = attacker.getPersistentDataContainer().get(
+                guardDamageKey, PersistentDataType.DOUBLE);
+        if (configuredDamage != null) {
+            event.setDamage(Math.max(0.0, configuredDamage));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
