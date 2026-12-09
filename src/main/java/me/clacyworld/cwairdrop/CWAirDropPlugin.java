@@ -10,76 +10,172 @@ import me.clacyworld.cwairdrop.manager.RazlomManager;
 import me.clacyworld.cwairdrop.menu.LootMenu;
 import me.clacyworld.cwairdrop.menu.LootMenuListener;
 import me.clacyworld.cwairdrop.util.WorldGuardHook;
+import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class CWAirDropPlugin extends JavaPlugin {
 
-    private AirDropManager airDropManager;
+    private static final List<String> AIRDROP_IDS = List.of("airdrop1", "airdrop2", "airdrop3");
+
+    private final Map<String, File> airdropFiles = new LinkedHashMap<>();
+    private final Map<String, FileConfiguration> airdropConfigs = new LinkedHashMap<>();
+    private final Map<String, LootTable> lootTables = new LinkedHashMap<>();
+    private final Map<String, AirDropManager> airDropManagers = new LinkedHashMap<>();
+
     private RazlomManager razlomManager;
     private File razlomFile;
     private FileConfiguration razlomConfig;
+    private BukkitTask automaticAirdropTask;
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-        migrateConfig();
-        getConfig().options().copyDefaults(true);
-        saveConfig();
+        ensureDataFolder();
 
+        for (String id : AIRDROP_IDS) {
+            FileConfiguration config = loadAirdropConfig(id);
+            airdropConfigs.put(id, config);
+        }
         loadRazlomConfig();
 
         WorldGuardHook worldGuardHook = new WorldGuardHook(this);
-        LootTable airDropLoot = new LootTable(this, getConfig(), "loot", this::saveConfig);
-        LootTable razlomLoot = new LootTable(this, razlomConfig, "loot", this::saveRazlomConfig);
 
-        this.airDropManager = new AirDropManager(this, worldGuardHook, airDropLoot);
+        for (String id : AIRDROP_IDS) {
+            FileConfiguration config = airdropConfigs.get(id);
+            LootTable lootTable = new LootTable(this, config, "loot",
+                    () -> saveAirdropConfig(id));
+            lootTables.put(id, lootTable);
+
+            AirDropManager manager = new AirDropManager(
+                    this, worldGuardHook, lootTable, config, id
+            );
+            airDropManagers.put(id, manager);
+        }
+
+        LootTable razlomLoot = new LootTable(this, razlomConfig, "loot", this::saveRazlomConfig);
+        lootTables.put("razlom", razlomLoot);
         this.razlomManager = new RazlomManager(this, worldGuardHook, razlomConfig, razlomLoot);
 
-        LootMenu airDropMenu = new LootMenu(airDropLoot, "airdrop");
-        LootMenu razlomMenu = new LootMenu(razlomLoot, "razlom");
+        for (String id : AIRDROP_IDS) {
+            AirDropManager manager = airDropManagers.get(id);
+            getServer().getPluginManager().registerEvents(
+                    new AirDropListener(this, manager), this);
 
+            LootMenu menu = new LootMenu(lootTables.get(id), id);
+            getServer().getPluginManager().registerEvents(
+                    new LootMenuListener(this, menu, lootTables.get(id)), this);
+            lootMenus.put(id, menu);
+        }
+
+        LootMenu razlomMenu = new LootMenu(razlomLoot, "razlom");
+        lootMenus.put("razlom", razlomMenu);
         getServer().getPluginManager().registerEvents(
-                new AirDropListener(this, airDropManager), this);
+                new LootMenuListener(this, razlomMenu, razlomLoot), this);
         getServer().getPluginManager().registerEvents(
                 new RazlomListener(this, razlomManager), this);
         getServer().getPluginManager().registerEvents(
                 new RazlomOreListener(this, razlomManager), this);
-        getServer().getPluginManager().registerEvents(
-                new LootMenuListener(this, airDropMenu, airDropLoot), this);
-        getServer().getPluginManager().registerEvents(
-                new LootMenuListener(this, razlomMenu, razlomLoot), this);
 
         PluginCommand command = Objects.requireNonNull(
                 getCommand("cwairdrop"),
                 "cwairdrop command is missing from plugin.yml"
         );
         AirDropCommand executor = new AirDropCommand(
-                this,
-                airDropManager,
-                razlomManager,
-                Map.of("airdrop", airDropMenu, "razlom", razlomMenu),
-                Map.of("airdrop", airDropLoot, "razlom", razlomLoot)
+                this, airDropManagers, razlomManager, lootMenus, lootTables
         );
         command.setExecutor(executor);
         command.setTabCompleter(executor);
 
-        getLogger().info("CW-AirDrop enabled: airdrop + tectonic rift.");
+        scheduleAutomaticAirdrops();
+        getLogger().info("CW-AirDrop enabled: airdrop1 + airdrop2 + airdrop3 + tectonic rift.");
+    }
+
+    private final Map<String, LootMenu> lootMenus = new LinkedHashMap<>();
+
+    private void ensureDataFolder() {
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            getLogger().severe("Не удалось создать папку CW-AirDrop.");
+        }
+    }
+
+    private FileConfiguration loadAirdropConfig(String id) {
+        File file = new File(getDataFolder(), id + ".yml");
+        if (!file.exists()) {
+            if (id.equals("airdrop1")) {
+                migrateLegacyConfig(file);
+            }
+            if (!file.exists()) {
+                saveResource(id + ".yml", false);
+            }
+        }
+
+        FileConfiguration config = YamlConfiguration.loadConfiguration(file);
+        try (InputStreamReader reader = new InputStreamReader(
+                Objects.requireNonNull(getResource(id + ".yml")),
+                StandardCharsets.UTF_8
+        )) {
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
+            config.setDefaults(defaults);
+            config.options().copyDefaults(true);
+            config.save(file);
+        } catch (IOException | NullPointerException exception) {
+            getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
+        }
+
+        airdropFiles.put(id, file);
+        return config;
+    }
+
+    /**
+     * Переносит старый config.yml в airdrop1.yml, не теряя пользовательские настройки.
+     * Резервная копия остаётся рядом под именем config.yml.backup.
+     */
+    private void migrateLegacyConfig(File newFile) {
+        File legacy = new File(getDataFolder(), "config.yml");
+        if (!legacy.exists()) {
+            return;
+        }
+        try {
+            Files.copy(legacy.toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            File backup = new File(getDataFolder(), "config.yml.backup");
+            Files.move(legacy.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            getLogger().info("Старый config.yml перенесён в airdrop1.yml; резервная копия: config.yml.backup.");
+        } catch (IOException exception) {
+            getLogger().severe("Не удалось перенести config.yml в airdrop1.yml: "
+                    + exception.getMessage());
+        }
+    }
+
+    private void saveAirdropConfig(String id) {
+        FileConfiguration config = airdropConfigs.get(id);
+        File file = airdropFiles.get(id);
+        if (config == null || file == null) {
+            return;
+        }
+        try {
+            config.save(file);
+        } catch (IOException exception) {
+            getLogger().severe("Не удалось сохранить " + id + ".yml: " + exception.getMessage());
+        }
     }
 
     private void loadRazlomConfig() {
-        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
-            getLogger().severe("Не удалось создать папку плагина.");
-        }
         razlomFile = new File(getDataFolder(), "razlom.yml");
         if (!razlomFile.exists()) {
             saveResource("razlom.yml", false);
@@ -111,44 +207,79 @@ public final class CWAirDropPlugin extends JavaPlugin {
         }
     }
 
+    /**
+     * Общий расписанный спавнер: за один цикл выбирает один из трёх уровней
+     * по весам в airdropN.yml и не запускает два аирдропа одновременно.
+     */
+    private void scheduleAutomaticAirdrops() {
+        FileConfiguration schedulerConfig = airdropConfigs.get("airdrop1");
+        if (schedulerConfig == null || !schedulerConfig.getBoolean("auto.enabled", true)) {
+            return;
+        }
+
+        long intervalMinutes = Math.max(1L,
+                schedulerConfig.getLong("auto.interval-minutes", 60L));
+        long delaySeconds = Math.max(0L,
+                schedulerConfig.getLong("auto.start-delay-seconds", 3600L));
+
+        automaticAirdropTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (airDropManagers.values().stream().anyMatch(AirDropManager::hasActiveEvent)) {
+                return;
+            }
+
+            List<WeightedEvent> candidates = new ArrayList<>();
+            double totalWeight = 0.0;
+            for (String id : AIRDROP_IDS) {
+                FileConfiguration config = airdropConfigs.get(id);
+                if (config == null || !config.getBoolean("auto.enabled", true)) {
+                    continue;
+                }
+                double weight = Math.max(0.0, config.getDouble("auto.weight", 1.0));
+                if (weight <= 0.0) {
+                    continue;
+                }
+                candidates.add(new WeightedEvent(id, weight));
+                totalWeight += weight;
+            }
+            if (candidates.isEmpty()) {
+                return;
+            }
+
+            double selected = ThreadLocalRandom.current().nextDouble(totalWeight);
+            double cursor = 0.0;
+            for (WeightedEvent candidate : candidates) {
+                cursor += candidate.weight();
+                if (selected < cursor) {
+                    airDropManagers.get(candidate.id()).startAutomatic();
+                    return;
+                }
+            }
+            airDropManagers.get(candidates.get(candidates.size() - 1).id()).startAutomatic();
+        }, delaySeconds * 20L, intervalMinutes * 60L * 20L);
+    }
+
     @Override
     public void onDisable() {
+        if (automaticAirdropTask != null) {
+            automaticAirdropTask.cancel();
+        }
         if (razlomManager != null) {
             razlomManager.shutdown();
         }
-        if (airDropManager != null) {
-            airDropManager.shutdown();
+        for (AirDropManager manager : airDropManagers.values()) {
+            manager.shutdown();
         }
         getLogger().info("CW-AirDrop disabled.");
     }
 
-    /**
-     * Сохраняет существующие пользовательские настройки и постепенно дополняет их
-     * новыми параметрами при обновлении плагина.
-     */
-    private void migrateConfig() {
-        int configVersion = getConfig().getInt("config-version", 1);
-        if (configVersion < 2) {
-            if (getConfig().getInt("auto.interval-minutes", 120) == 120) {
-                getConfig().set("auto.interval-minutes", 60);
-            }
-            if (getConfig().getLong("auto.start-delay-seconds", 60L) == 60L) {
-                getConfig().set("auto.start-delay-seconds", 3600L);
-            }
-        }
-        if (configVersion < 3) {
-            getConfig().set("config-version", 3);
-            getConfig().options().copyDefaults(true);
-            saveConfig();
-            getLogger().info("Конфигурация CW-AirDrop обновлена до версии 3.");
-        }
-    }
-
-    public AirDropManager getAirDropManager() {
-        return airDropManager;
+    public Map<String, AirDropManager> getAirDropManagers() {
+        return Map.copyOf(airDropManagers);
     }
 
     public RazlomManager getRazlomManager() {
         return razlomManager;
+    }
+
+    private record WeightedEvent(String id, double weight) {
     }
 }
