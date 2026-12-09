@@ -87,11 +87,10 @@ public final class LootMenuListener implements Listener {
             double defaultChance = lootTable.getConfig().getDouble("loot.default-chance", 1.0);
             String key = lootTable.addFromItem(hand, defaultChance);
             if (key == null) {
-                player.sendMessage(Text.component(lootTable.getConfig().getString("messages.prefix",
-                        lootTable.getConfig().getString("messages.prefix", ""))
-                        + lootTable.getConfig().getString("messages.loot-hold-item",
-                        lootTable.getConfig().getString("messages.loot-hold-item",
-                        "&cВозьмите предмет в основную руку."))));
+                player.sendMessage(Text.component(
+                        lootTable.getConfig().getString("messages.prefix", "")
+                                + lootTable.getConfig().getString("messages.loot-hold-item",
+                                "&cВозьмите предмет в основную руку.")));
             } else {
                 sendConfigured(player, "messages.loot-menu-added",
                         "&aПредмет &f%item% &aдобавлен с шансом &f%chance%%.",
@@ -113,12 +112,10 @@ public final class LootMenuListener implements Listener {
 
     private void sendConfigured(Player player, String path, String fallback,
                                 String item, String chance) {
-        String message = lootTable.getConfig().getString(path,
-                lootTable.getConfig().getString(path, fallback))
+        String message = lootTable.getConfig().getString(path, fallback)
                 .replace("%item%", item)
                 .replace("%chance%", chance);
-        String prefix = lootTable.getConfig().getString("messages.prefix",
-                lootTable.getConfig().getString("messages.prefix", ""));
+        String prefix = lootTable.getConfig().getString("messages.prefix", "");
         player.sendMessage(Text.component(prefix + message));
     }
 
