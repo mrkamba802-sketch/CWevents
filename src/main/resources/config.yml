@@ -53,6 +53,12 @@ mini-events:
   guard-name: "&cОхранник груза"
 
 loot:
+  min-items-per-airdrop: 17
+  max-items-per-airdrop: 29
+  default-chance: 1.0
+  gui:
+    title: "&8Настройка лута аирдропа"
+    chance-step: 1.0
   items:
     netherite_ingot:
       material: NETHERITE_INGOT
@@ -127,6 +133,13 @@ messages:
     - "&e/cwairdrop start &7— запустить событие"
     - "&e/cwairdrop tp &7— телепортироваться к грузу"
     - "&e/cwairdrop status &7— статус события"
+    - "&e/cwairdrop create loot <шанс> &7— добавить предмет из руки"
+    - "&e/cwairdrop loot menu &7— меню настройки лута"
     - "&8&m--------------------------------"
   status-active: "&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
   status-inactive: "&7Сейчас нет активного аирдропа."
+  loot-added: "&aПредмет &f%item% &aдобавлен в лут с шансом &f%chance%%%&a."
+  loot-hold-item: "&cВозьмите предмет в основную руку."
+  loot-invalid-chance: "&cУкажите число от 0 до 100."
+  loot-create-usage: "&eИспользование: /cwairdrop create loot <шанс 0-100>"
+  loot-menu-usage: "&eИспользование: /cwairdrop loot menu"
