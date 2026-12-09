@@ -371,11 +371,12 @@ public final class AirDropManager {
     }
 
     private void runMiniEvent(AirDropSession session) {
-        // За один аирдроп запускается максимум две волны защитников.
-        if (session.guardWavesSpawned >= 2 || random.nextBoolean()) {
-            runLightningMiniEvent(session);
-        } else {
+        // Первые два мини-события — гарантированные волны защитников.
+        // После появления двух пар все оставшиеся мини-события становятся молниями.
+        if (session.guardWavesSpawned < 2) {
             spawnGuards(session);
+        } else {
+            runLightningMiniEvent(session);
         }
     }
 
