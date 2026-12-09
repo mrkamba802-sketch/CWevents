@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Paper \${{ matrix.label }}
+    name: Paper ${{ matrix.label }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -32,16 +32,16 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: \${{ matrix.java }}
+          java-version: ${{ matrix.java }}
           cache: maven
 
       - name: Build plugin
-        run: mvn -B -U -Dpaper.version='\${{ matrix.paper-version }}' clean package
+        run: mvn -B -U -Dpaper.version='${{ matrix.paper-version }}' clean package
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: CW-AirDrop-paper-\${{ matrix.label }}
+          name: CW-AirDrop-paper-${{ matrix.label }}
           path: target/CW-AirDrop.jar
           if-no-files-found: error
           retention-days: 30
