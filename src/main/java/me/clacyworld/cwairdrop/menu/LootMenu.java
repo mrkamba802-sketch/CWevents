@@ -55,16 +55,16 @@ public final class LootMenu {
                 List<String> lore = meta.hasLore() && meta.getLore() != null
                         ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
                 lore.add("");
-                lore.add(Text.legacy(plugin.getConfig().getString(
+                lore.add(Text.legacy(lootTable.getConfig().getString(
                         "loot.gui.entry-chance-lore", "&eШанс появления: &f%chance%%"
                 ).replace("%chance%", formatChance(lootTable.getChance(key)))));
-                lore.add(Text.legacy(plugin.getConfig().getString(
+                lore.add(Text.legacy(lootTable.getConfig().getString(
                         "loot.gui.entry-increase-lore", "&aПКМ &7— увеличить шанс"
                 )));
-                lore.add(Text.legacy(plugin.getConfig().getString(
+                lore.add(Text.legacy(lootTable.getConfig().getString(
                         "loot.gui.entry-decrease-lore", "&cЛКМ &7— уменьшить шанс"
                 )));
-                lore.add(Text.legacy(plugin.getConfig().getString(
+                lore.add(Text.legacy(lootTable.getConfig().getString(
                         "loot.gui.entry-remove-lore", "&6Колесо мыши / Shift+ЛКМ &7— удалить"
                 )));
                 meta.setLore(lore);
@@ -76,11 +76,11 @@ public final class LootMenu {
         inventory.setItem(PREVIOUS_SLOT,
                 button(Material.ARROW,
                         lootTable.getConfig().getString("loot.gui.previous-button-name", "&eПредыдущая страница"),
-                        List.of(plugin.getConfig().getString("loot.gui.previous-button-lore", "&7Перейти назад"))));
+                        List.of(lootTable.getConfig().getString("loot.gui.previous-button-lore", "&7Перейти назад"))));
         inventory.setItem(CLOSE_SLOT,
                 button(Material.BARRIER,
-                        plugin.getConfig().getString("loot.gui.close-button-name", "&cЗакрыть меню"),
-                        List.of(plugin.getConfig().getString("loot.gui.close-button-lore", "&7Закрыть инвентарь"))));
+                        lootTable.getConfig().getString("loot.gui.close-button-name", "&cЗакрыть меню"),
+                        List.of(lootTable.getConfig().getString("loot.gui.close-button-lore", "&7Закрыть инвентарь"))));
         double defaultChance = lootTable.getConfig().getDouble("loot.default-chance", 1.0);
         List<String> addLore = lootTable.getConfig().getStringList("loot.gui.add-button-lore");
         if (addLore.isEmpty()) {
@@ -93,12 +93,12 @@ public final class LootMenu {
                 .toList();
         inventory.setItem(ADD_SLOT,
                 button(Material.HOPPER,
-                        plugin.getConfig().getString("loot.gui.add-button-name", "&aДобавить предмет из руки"),
+                        lootTable.getConfig().getString("loot.gui.add-button-name", "&aДобавить предмет из руки"),
                         renderedAddLore));
         inventory.setItem(NEXT_SLOT,
                 button(Material.ARROW,
-                        plugin.getConfig().getString("loot.gui.next-button-name", "&eСледующая страница"),
-                        List.of(plugin.getConfig().getString("loot.gui.next-button-lore", "&7Перейти вперёд"))));
+                        lootTable.getConfig().getString("loot.gui.next-button-name", "&eСледующая страница"),
+                        List.of(lootTable.getConfig().getString("loot.gui.next-button-lore", "&7Перейти вперёд"))));
 
         player.openInventory(inventory);
     }
