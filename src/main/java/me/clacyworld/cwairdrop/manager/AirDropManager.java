@@ -14,6 +14,7 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -49,6 +50,8 @@ public final class AirDropManager {
     private final JavaPlugin plugin;
     private final WorldGuardHook worldGuard;
     private final LootTable lootTable;
+    private final FileConfiguration config;
+    private final String eventId;
     private final Random random = new Random();
     private final BossBar bossBar = Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SEGMENTED_10);
 
@@ -56,36 +59,31 @@ public final class AirDropManager {
     private BukkitTask automaticTask;
     private AirDropSession active;
 
-    public AirDropManager(JavaPlugin plugin, WorldGuardHook worldGuard, LootTable lootTable) {
+    public AirDropManager(JavaPlugin plugin, WorldGuardHook worldGuard,
+                          LootTable lootTable, FileConfiguration config, String eventId) {
         this.plugin = plugin;
         this.worldGuard = worldGuard;
         this.lootTable = lootTable;
+        this.config = config;
+        this.eventId = eventId;
 
         this.tickerTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
-        scheduleAutomaticStarts();
     }
 
-    private void scheduleAutomaticStarts() {
-        if (!plugin.getConfig().getBoolean("auto.enabled", true)) {
-            return;
-        }
-
-        long intervalMinutes = Math.max(1L,
-                plugin.getConfig().getLong("auto.interval-minutes", 60L));
-        long delaySeconds = Math.max(0L,
-                plugin.getConfig().getLong("auto.start-delay-seconds", 3600L));
-        long intervalTicks = intervalMinutes * 60L * 20L;
-        long delayTicks = delaySeconds * 20L;
-
-        automaticTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (active == null) {
-                startEvent(true);
-            }
-        }, delayTicks, intervalTicks);
+    public boolean startAutomatic() {
+        return startEvent(true);
     }
 
-    public boolean startManual() {
-        return startEvent(false);
+    public FileConfiguration getConfig() {
+        return config;
+    }
+
+    public String getEventId() {
+        return eventId;
+    }
+
+    public String getDisplayName() {
+        return config.getString("event.display-name", "&aОбычный Аирдроп");
     }
 
     private boolean startEvent(boolean automatic) {
@@ -670,7 +668,8 @@ public final class AirDropManager {
 
         String title = plugin.getConfig().getString("bossbar.title",
                 "&cАирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%");
-        title = title.replace("%status%", status)
+        title = title.replace("%event-name%", getDisplayName())
+                .replace("%status%", status)
                 .replace("%x%", Integer.toString(session.landing.getBlockX()))
                 .replace("%y%", Integer.toString(session.landing.getBlockY()))
                 .replace("%z%", Integer.toString(session.landing.getBlockZ()))
