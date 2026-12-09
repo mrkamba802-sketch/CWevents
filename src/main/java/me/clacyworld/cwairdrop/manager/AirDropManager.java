@@ -738,14 +738,14 @@ public final class AirDropManager {
 
     public String getStatus() {
         if (active == null) {
-            return "неактивен";
+            return plugin.getConfig().getString("bossbar.status.inactive", "неактивен");
         }
         return switch (active.phase) {
-            case DESCENT -> "падение";
-            case CAPTURE -> "захват";
-            case LOOT -> "открытие";
-            case SELF_DESTRUCT -> "самоуничтожение";
-            case ASCENDING -> "вознесение";
+            case DESCENT -> plugin.getConfig().getString("bossbar.status.descent", "Падение груза");
+            case CAPTURE -> plugin.getConfig().getString("bossbar.status.capture", "Захват");
+            case LOOT -> plugin.getConfig().getString("bossbar.status.loot", "Фонтан лута");
+            case SELF_DESTRUCT -> plugin.getConfig().getString("bossbar.status.self-destruct", "Самоуничтожение");
+            case ASCENDING -> plugin.getConfig().getString("bossbar.status.ascending", "Вознесение");
         };
     }
 
