@@ -2,7 +2,10 @@ package me.clacyworld.cwairdrop;
 
 import me.clacyworld.cwairdrop.command.AirDropCommand;
 import me.clacyworld.cwairdrop.event.AirDropListener;
+import me.clacyworld.cwairdrop.loot.LootTable;
 import me.clacyworld.cwairdrop.manager.AirDropManager;
+import me.clacyworld.cwairdrop.menu.LootMenu;
+import me.clacyworld.cwairdrop.menu.LootMenuListener;
 import me.clacyworld.cwairdrop.util.WorldGuardHook;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -20,8 +23,15 @@ public final class CWAirDropPlugin extends JavaPlugin {
         WorldGuardHook worldGuardHook = new WorldGuardHook(this);
         this.airDropManager = new AirDropManager(this, worldGuardHook);
 
+        LootTable lootTable = airDropManager.getLootTable();
+        LootMenu lootMenu = new LootMenu(this, lootTable);
+
         getServer().getPluginManager().registerEvents(
                 new AirDropListener(this, airDropManager),
+                this
+        );
+        getServer().getPluginManager().registerEvents(
+                new LootMenuListener(this, lootMenu, lootTable),
                 this
         );
 
@@ -29,7 +39,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 getCommand("cwairdrop"),
                 "cwairdrop command is missing from plugin.yml"
         );
-        AirDropCommand executor = new AirDropCommand(this, airDropManager);
+        AirDropCommand executor = new AirDropCommand(this, airDropManager, lootMenu);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
 
