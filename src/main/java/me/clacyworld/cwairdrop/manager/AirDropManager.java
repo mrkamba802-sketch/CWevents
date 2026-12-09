@@ -136,8 +136,10 @@ public final class AirDropManager {
 
         String prefix = config.getString("messages.prefix", "&8[&cАирдроп&8] ");
         String message = config.getString("messages.start",
-                "&fНад миром замечен таинственный груз! Координаты: &e%x%, %y%, %z%&f.");
-        broadcastRaw(prefix + applyCoordinates(message, landing));
+                "&fНачался &r%event-name%&f! Координаты: &e%x%, %y%, %z%&f.");
+        message = applyCoordinates(message, landing)
+                .replace("%event-name%", getDisplayName());
+        broadcastRaw(prefix + message);
         refreshBossBar();
 
         plugin.getLogger().info((automatic ? "Автоматический" : "Ручной")
