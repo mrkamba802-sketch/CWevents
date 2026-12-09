@@ -44,7 +44,8 @@ public final class RazlomListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (manager.isProtectedPlayerAction(event.getPlayer(),
+        if (manager.isProtectedPlayerAction(event.getPlayer(), event.getPlayer().getLocation())
+                || manager.isProtectedPlayerAction(event.getPlayer(),
                 event.getBlockPlaced().getLocation())) {
             event.setCancelled(true);
             warn(event.getPlayer());
