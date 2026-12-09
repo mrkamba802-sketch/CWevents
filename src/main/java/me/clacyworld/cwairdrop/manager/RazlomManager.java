@@ -410,8 +410,8 @@ public final class RazlomManager {
             return;
         }
         session.phase = Phase.ACTIVE;
-        session.activeRemaining = Math.max(60,
-                config.getLong("lifetime-seconds", 3600L));
+        session.activeRemaining = (int) Math.min(Integer.MAX_VALUE,
+                Math.max(60L, config.getLong("lifetime-seconds", 3600L)));
         broadcast("messages.opened", "");
         updateBossBar(session);
         session.activeTask = Bukkit.getScheduler().runTaskTimer(plugin,
