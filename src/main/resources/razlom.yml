@@ -1,7 +1,7 @@
 # CW-AirDrop — мировой ивент «Тектонический разлом».
 # Этот файл содержит настройки разлома и его независимую таблицу лута.
 
-config-version: 2
+config-version: 3
 enabled: true
 lifetime-seconds: 3000
 
@@ -30,7 +30,7 @@ rift:
   width-min: 3
   width-max: 5
   minimum-y: -50
-  blocks-per-tick: 400
+  blocks-per-tick: 100
   ore-wall-chance: 18.0
   ancient-debris-chance: 2.0
   spiders:
@@ -69,6 +69,7 @@ instability:
 
 collapse:
   warning-seconds: 60
+  blocks-per-tick: 100
   duration-seconds: 15
   warning-message: "&cРазлом начинает схлопываться! Выбирайтесь на поверхность!"
 
@@ -77,6 +78,7 @@ bossbar:
   warning-title: "&c&lРАЗЛОМ СХЛОПЫВАЕТСЯ &8| &fX: %x% Z: %z% &8| &e%time%"
 
 status:
+  searching: "поиск безопасного места"
   inactive: "неактивен"
   warning: "предвестники: %seconds% сек."
   generating: "генерация разлома"
