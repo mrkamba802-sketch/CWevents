@@ -1,0 +1,199 @@
+# CW-AirDrop by ClacyWorld
+config-version: 4
+# Время открытия и события задаётся в секундах, период автостарта — в минутах.
+
+auto:
+  enabled: true
+  interval-minutes: 60
+  start-delay-seconds: 3600
+  weight: 1
+
+spawn:
+  # Все события используют только мир с точным именем world.
+  # Центр поиска. Если параметры не заданы, используется точка спавна мира.
+  search-radius: 5000
+  max-attempts: 1200
+  drop-height: 40
+  descent-seconds: 30
+  crate-material: "CRYING_OBSIDIAN"
+
+protection:
+  radius: 30.0
+  glowing-radius: 15.0
+  capture-player-radius: 10.0
+  mini-event-radius: 8.0
+  actionbar: "&cВ зоне аирдропа запрещены команды, перлы, хорусы и изменение блоков!"
+  messages:
+    commands: "&fВ радиусе &a[радиус] &fкоманды заблокированы."
+    elytra: "&fВ радиусе &a[радиус] &fэлитры запрещены."
+    fireworks: "&fВ радиусе &a[радиус] &fфейерверки запрещены."
+    containers: "&fВ радиусе &a[радиус] &fоткрывать бочки, сундуки и другие контейнеры запрещено."
+    doors: "&fВ радиусе &a[радиус] &fоткрывать двери, люки и ворота запрещено."
+    blocks: "&fВ радиусе &a[радиус] &fизменять блоки запрещено."
+    liquids: "&fВ радиусе &a[радиус] &fразливать воду и лаву запрещено."
+    fire: "&fВ радиусе &a[радиус] &fиспользовать огонь и кристаллы запрещено."
+    pearls: "&fВ радиусе &a[радиус] &fэндер-жемчуг запрещён."
+    chorus: "&fВ радиусе &a[радиус] &fплод хоруса запрещён."
+
+
+event:
+  display-name: "&cЛегендарный Аирдроп"
+  lifetime-seconds: 2700
+  capture-seconds: 180
+  glow-interval-seconds: 5
+  glow-duration-seconds: 6
+  mini-event-interval-seconds: 40
+  self-destruct-countdown-seconds: 10
+  ascent-height: 25.0
+  ascent-seconds: 3
+  loot-fountain-seconds: 5
+  loot-burst-interval-ticks: 5
+
+hologram:
+  title: "&cЛегендарный Аирдроп"
+  waiting: "&7Ожидание игроков рядом..."
+  countdown: "&eДо открытия: &f%seconds% сек."
+  self-destruct: "&cСамоуничтожение через &f%seconds% сек.!"
+
+bossbar:
+  title: "&cЛегендарный Аирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
+  status:
+    descent: "Падение груза"
+    capture: "Захват"
+    loot: "Фонтан лута"
+    self-destruct: "Самоуничтожение"
+    ascending: "Вознесение"
+
+mini-events:
+  guard-name: "&cОхранник груза"
+
+loot:
+  min-items-per-airdrop: 6
+  max-items-per-airdrop: 11
+  default-chance: 1.0
+  gui:
+    title: "&8Настройка лута аирдропа"
+    chance-step: 1.0
+    previous-button-name: "&eПредыдущая страница"
+    previous-button-lore: "&7Перейти назад"
+    close-button-name: "&cЗакрыть меню"
+    close-button-lore: "&7Закрыть инвентарь"
+    add-button-name: "&aДобавить предмет из руки"
+    add-button-lore:
+      - "&7Возьмите предмет в основную руку."
+      - "&7Нажмите сюда, чтобы добавить его."
+      - "&7Шанс по умолчанию: &f%chance%%"
+    next-button-name: "&eСледующая страница"
+    next-button-lore: "&7Перейти вперёд"
+    entry-chance-lore: "&eШанс появления: &f%chance%%"
+    entry-increase-lore: "&aПКМ &7— увеличить шанс"
+    entry-decrease-lore: "&cЛКМ &7— уменьшить шанс"
+    entry-remove-lore: "&6Колесо мыши / Shift+ЛКМ &7— удалить"
+  items:
+    netherite_block:
+      material: NETHERITE_BLOCK
+      chance: 7.0
+      amount: {min: 1, max: 2}
+      name: "&cБлок незерита"
+      lore:
+        - "&7Легендарная награда."
+      enchantments: {}
+    enchanted_golden_apple:
+      material: ENCHANTED_GOLDEN_APPLE
+      chance: 16.0
+      amount: {min: 1, max: 3}
+      name: "&cЗачарованное золотое яблоко"
+      lore:
+        - "&7Легендарный запас."
+      enchantments: {}
+    netherite_chestplate:
+      material: NETHERITE_CHESTPLATE
+      chance: 12.0
+      amount: {min: 1, max: 1}
+      name: "&cЛегендарная кираса"
+      lore:
+        - "&7Усиленная незеритовая броня."
+      enchantments:
+        protection: 4
+        unbreaking: 3
+        mending: 1
+        thorns: 3
+    netherite_sword:
+      material: NETHERITE_SWORD
+      chance: 12.0
+      amount: {min: 1, max: 1}
+      name: "&cЛегендарный меч"
+      lore:
+        - "&7Оружие легендарного аирдропа."
+      enchantments:
+        sharpness: 5
+        unbreaking: 3
+        mending: 1
+        fire_aspect: 2
+        looting: 3
+    totem:
+      material: TOTEM_OF_UNDYING
+      chance: 19.0
+      amount: {min: 1, max: 2}
+      name: "&eТотем бессмертия"
+      lore:
+        - "&7Легендарная награда."
+      enchantments: {}
+    enchanted_book:
+      material: ENCHANTED_BOOK
+      chance: 14.0
+      amount: {min: 1, max: 1}
+      name: "&5Легендарная книга"
+      lore:
+        - "&7Редкие чары."
+      enchantments:
+        protection: 4
+        mending: 1
+        unbreaking: 3
+    elytra:
+      material: ELYTRA
+      chance: 5.0
+      amount: {min: 1, max: 1}
+      name: "&cЛегендарные элитры"
+      lore:
+        - "&7Трофей высшей редкости."
+      enchantments:
+        unbreaking: 3
+        mending: 1
+
+
+messages:
+  prefix: "&8[&cАирдроп&8] "
+  start: "&fНачался &r%event-name%&f! Координаты: &e%x%, %y%, %z%&f."
+  start-failed: "&cНе удалось найти безопасное место для груза. Проверьте мир и радиус поиска."
+  already-running: "&cСобытие уже запущено."
+  no-event: "&cСейчас активного аирдропа нет."
+  landed: "&fГруз приземлился! Захватите территорию и дождитесь открытия."
+  opened: "&aГруз вскрыт! Начался фонтан лута."
+  opened-finished: "&aАирдроп завершён. Забирайте добычу!"
+  timeout-start: "&cГруз не был захвачен. Самоуничтожение через &f%seconds%&c сек.!"
+  timeout-tick: "&cСамоуничтожение груза через &f%seconds%&c сек.!"
+  timeout-finished: "&fНикто не смог захватить груз... Он вознесся обратно в небеса!"
+  tp-success: "&aВы телепортированы к аирдропу."
+  admin-only: "&cЭта команда доступна только администраторам."
+  player-only: "&cЭту команду может выполнить только игрок."
+  help:
+    - "&8&m--------------------------------"
+    - "&c&lCW-AirDrop &7— команды"
+    - "&e/cwairdrop start <airdrop1|airdrop2|airdrop3|razlom> &7— запустить событие"
+    - "&e/cwairdrop tp <airdrop1|airdrop2|airdrop3|razlom> &7— телепортироваться к событию"
+    - "&e/cwairdrop status &7— статус события"
+    - "&e/cwairdrop create <шанс> <название> &7— добавить предмет из руки"
+    - "&e/cwairdrop loot menu <название> &7— меню настройки лута"
+    - "&8&m--------------------------------"
+  status-active: "&fАктивно событие &r%event-name%&f: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
+  status-inactive: "&7Сейчас нет активного аирдропа."
+  loot-added: "&aПредмет &f%item% &aдобавлен в &f%event% &aс шансом &f%chance%&a%."
+  loot-hold-item: "&cВозьмите предмет в основную руку."
+  loot-invalid-chance: "&cУкажите число от 0 до 100."
+  loot-create-usage: "&eИспользование: /cwairdrop create <шанс 0-100> <название>"
+  loot-menu-usage: "&eИспользование: /cwairdrop loot menu"
+  loot-menu-chance-up: "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%."
+  loot-menu-chance-down: "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%."
+  loot-menu-removed: "&cПредмет &f%item% &cудалён из таблицы лута."
+  loot-menu-added: "&aПредмет &f%item% &aдобавлен с шансом &f%chance%%."
