@@ -71,9 +71,9 @@ public final class AirDropManager {
         }
 
         long intervalMinutes = Math.max(1L,
-                plugin.getConfig().getLong("auto.interval-minutes", 120L));
+                plugin.getConfig().getLong("auto.interval-minutes", 60L));
         long delaySeconds = Math.max(0L,
-                plugin.getConfig().getLong("auto.start-delay-seconds", 60L));
+                plugin.getConfig().getLong("auto.start-delay-seconds", 3600L));
         long intervalTicks = intervalMinutes * 60L * 20L;
         long delayTicks = delaySeconds * 20L;
 
