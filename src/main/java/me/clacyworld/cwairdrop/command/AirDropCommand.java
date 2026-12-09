@@ -164,14 +164,16 @@ public final class AirDropCommand implements CommandExecutor, TabCompleter {
                     "&eИспользование: /cwairdrop loot menu <airdrop|razlom>");
             return;
         }
-        if (!(sender instanceof Player player)) {
-            sendConfigured(sender, "messages.player-only",
-                    "&cЭту команду может выполнить только игрок.");
-            return;
-        }
+
         String event = args.length >= 3 ? normalizeEvent(args[2]) : "airdrop";
         if (event == null || !lootMenus.containsKey(event)) {
             sendEventUsage(sender);
+            return;
+        }
+        LootTable table = lootTables.get(event);
+        if (!(sender instanceof Player player)) {
+            sendEventMessage(sender, table, "messages.player-only",
+                    "&cЭту команду может выполнить только игрок.");
             return;
         }
         lootMenus.get(event).open(player, 0);
