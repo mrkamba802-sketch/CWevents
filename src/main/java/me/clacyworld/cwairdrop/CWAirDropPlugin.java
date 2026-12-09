@@ -19,6 +19,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        migrateConfig();
 
         WorldGuardHook worldGuardHook = new WorldGuardHook(this);
         this.airDropManager = new AirDropManager(this, worldGuardHook);
@@ -52,6 +53,27 @@ public final class CWAirDropPlugin extends JavaPlugin {
             airDropManager.shutdown();
         }
         getLogger().info("CW-AirDrop disabled.");
+    }
+
+
+    /**
+     * Переводит существующую конфигурацию с версии 1 на часовое расписание
+     * и новые сообщения защиты. Остальные пользовательские настройки сохраняются.
+     */
+    private void migrateConfig() {
+        int configVersion = getConfig().getInt("config-version", 1);
+        if (configVersion < 2) {
+            if (getConfig().getInt("auto.interval-minutes", 120) == 120) {
+                getConfig().set("auto.interval-minutes", 60);
+            }
+            if (getConfig().getLong("auto.start-delay-seconds", 60L) == 60L) {
+                getConfig().set("auto.start-delay-seconds", 3600L);
+            }
+
+            getConfig().set("config-version", 2);
+            saveConfig();
+            getLogger().info("Конфигурация CW-AirDrop обновлена до версии 2.");
+        }
     }
 
     public AirDropManager getAirDropManager() {
