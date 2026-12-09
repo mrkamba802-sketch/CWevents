@@ -411,7 +411,7 @@ public final class RazlomManager {
         }
         session.phase = Phase.ACTIVE;
         session.activeRemaining = Math.max(60,
-                plugin.getConfig().getInt("razlom.lifetime-seconds", 3600));
+                config.getLong("lifetime-seconds", 3600L));
         broadcast("messages.opened", "");
         updateBossBar(session);
         session.activeTask = Bukkit.getScheduler().runTaskTimer(plugin,
@@ -542,7 +542,7 @@ public final class RazlomManager {
                     config.getString("bossbar.title",
                             "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%"));
             progress = session.activeRemaining / (double) Math.max(1,
-                    plugin.getConfig().getInt("razlom.lifetime-seconds", 3600));
+                    config.getLong("lifetime-seconds", 3600L));
         } else if (session.phase == Phase.COLLAPSING) {
             remaining = Math.max(0, (session.collapseTotalTicks - session.collapseTicks) / 20);
             titleTemplate = config.getString("bossbar.warning-title",
