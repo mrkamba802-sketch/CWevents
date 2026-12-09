@@ -352,6 +352,7 @@ public final class RazlomManager {
         session.geometryReady = false;
         session.layers.clear();
         session.wallPositions.clear();
+        session.affectedChunks.clear();
         session.riftSurfaceHeights.clear();
     }
 
@@ -390,6 +391,7 @@ public final class RazlomManager {
                     int blockZ = z + (int) Math.round(perpendicularZ * offset);
                     BlockPos pos = new BlockPos(blockX, y, blockZ);
                     session.layers.computeIfAbsent(y, ignored -> new ArrayList<>()).add(pos);
+                    session.affectedChunks.add(new ChunkPos(blockX >> 4, blockZ >> 4));
                     if (index == 0 || index == width - 1 || y == session.geometryMinimumY) {
                         session.wallPositions.add(pos);
                     }
@@ -435,28 +437,19 @@ public final class RazlomManager {
 
         for (int index = 0; index < oreCount && index < candidates.size(); index++) {
             BlockPos pos = candidates.get(index);
-            Material existing = world.getBlockAt(pos.x(), pos.y(), pos.z()).getType();
-            if (existing.isAir() || existing == Material.BEDROCK || !existing.isSolid()) {
-                continue;
-            }
+            // Тип блока проверяется позже, когда позиция обрабатывается в очереди генерации.
+            // Это исключает тысячи дополнительных обращений к миру в одном тике.
             Material ore = random.nextDouble() * 100.0 < ancientChance
                     ? Material.ANCIENT_DEBRIS : ores.get(random.nextInt(ores.size()));
             session.oreAt.put(pos, ore);
         }
 
-        // Фиксируем исходное состояние только затрагиваемых чанков до изменения блоков.
-        for (List<BlockPos> layer : session.layers.values()) {
-            for (BlockPos pos : layer) {
-                int chunkX = pos.x() >> 4;
-                int chunkZ = pos.z() >> 4;
-                long key = (((long) chunkX) << 32) ^ (chunkZ & 0xffffffffL);
-                if (session.chunks.containsKey(key)) {
-                    continue;
-                }
-                Chunk chunk = world.getChunkAt(chunkX, chunkZ);
-                session.chunks.put(key, new ChunkState(chunk, chunk.isForceLoaded()));
-                chunk.setForceLoaded(true);
-            }
+        // Чанки собраны при подготовке геометрии — здесь обходим только уникальные чанки.
+        for (ChunkPos pos : session.affectedChunks) {
+            long key = (((long) pos.x()) << 32) ^ (pos.z() & 0xffffffffL);
+            Chunk chunk = world.getChunkAt(pos.x(), pos.z());
+            session.chunks.put(key, new ChunkState(chunk, chunk.isForceLoaded()));
+            chunk.setForceLoaded(true);
         }
     }
 
@@ -946,6 +939,9 @@ public final class RazlomManager {
     private record BlockPos(int x, int y, int z) {
     }
 
+    private record ChunkPos(int x, int z) {
+    }
+
     private record RiftCandidate(Location center, List<Double> headings) {
     }
 
@@ -978,6 +974,7 @@ public final class RazlomManager {
         private int collapseLayerIndex;
         private List<Integer> sortedLayers = List.of();
         private final Set<BlockPos> wallPositions = new HashSet<>();
+        private final Set<ChunkPos> affectedChunks = new HashSet<>();
         private int geometryStep;
         private int geometryTopWidth;
         private int geometryBottomWidth;
