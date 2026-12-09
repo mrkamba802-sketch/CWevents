@@ -35,7 +35,7 @@ public final class LootMenu {
         int maxPage = Math.max(0, (keys.size() - 1) / PAGE_SIZE);
         int page = Math.max(0, Math.min(requestedPage, maxPage));
 
-        String title = plugin.getConfig().getString("loot.gui.title", "&8Настройка лута аирдропа");
+        String title = lootTable.getConfig().getString("loot.gui.title", "&8Настройка лута аирдропа");
         LootMenuHolder holder = new LootMenuHolder(page);
         Inventory inventory = Bukkit.createInventory(holder, 54, Text.component(title));
         holder.setInventory(inventory);
@@ -81,8 +81,8 @@ public final class LootMenu {
                 button(Material.BARRIER,
                         plugin.getConfig().getString("loot.gui.close-button-name", "&cЗакрыть меню"),
                         List.of(plugin.getConfig().getString("loot.gui.close-button-lore", "&7Закрыть инвентарь"))));
-        double defaultChance = plugin.getConfig().getDouble("loot.default-chance", 1.0);
-        List<String> addLore = plugin.getConfig().getStringList("loot.gui.add-button-lore");
+        double defaultChance = lootTable.getConfig().getDouble("loot.default-chance", 1.0);
+        List<String> addLore = lootTable.getConfig().getStringList("loot.gui.add-button-lore");
         if (addLore.isEmpty()) {
             addLore = List.of("&7Возьмите предмет в основную руку.",
                     "&7Нажмите сюда, чтобы добавить его.",
