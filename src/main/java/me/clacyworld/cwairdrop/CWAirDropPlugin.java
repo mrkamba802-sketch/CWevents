@@ -289,12 +289,13 @@ public final class CWAirDropPlugin extends JavaPlugin {
     }
 
     /**
-     * Общий расписанный спавнер: за один цикл выбирает один из трёх уровней
-     * по весам в airdropN.yml и не запускает два аирдропа одновременно.
+     * Общий автоспавнер: каждый тип проходит отдельную проверку auto.chance.
+     * Если прошли несколько проверок, случайно выбирается один тип; два груза
+     * одновременно не запускаются. Если не прошла ни одна проверка, цикл пропускается.
      */
     private void scheduleAutomaticAirdrops() {
         FileConfiguration schedulerConfig = airdropConfigs.get("airdrop1");
-        if (schedulerConfig == null || !schedulerConfig.getBoolean("auto.enabled", true)) {
+        if (schedulerConfig == null) {
             return;
         }
 
@@ -308,34 +309,29 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 return;
             }
 
-            List<WeightedEvent> candidates = new ArrayList<>();
-            double totalWeight = 0.0;
+            List<String> passedChecks = new ArrayList<>();
             for (String id : AIRDROP_IDS) {
                 FileConfiguration config = airdropConfigs.get(id);
                 if (config == null || !config.getBoolean("auto.enabled", true)) {
                     continue;
                 }
-                double weight = Math.max(0.0, config.getDouble("auto.weight", 1.0));
-                if (weight <= 0.0) {
-                    continue;
+                double chance = Math.max(0.0, Math.min(100.0,
+                        config.getDouble("auto.chance", 100.0)));
+                if (ThreadLocalRandom.current().nextDouble(100.0) < chance) {
+                    passedChecks.add(id);
                 }
-                candidates.add(new WeightedEvent(id, weight));
-                totalWeight += weight;
             }
-            if (candidates.isEmpty()) {
+
+            if (passedChecks.isEmpty()) {
                 return;
             }
 
-            double selected = ThreadLocalRandom.current().nextDouble(totalWeight);
-            double cursor = 0.0;
-            for (WeightedEvent candidate : candidates) {
-                cursor += candidate.weight();
-                if (selected < cursor) {
-                    airDropManagers.get(candidate.id()).startAutomatic();
-                    return;
-                }
+            String selectedId = passedChecks.get(
+                    ThreadLocalRandom.current().nextInt(passedChecks.size()));
+            AirDropManager selectedManager = airDropManagers.get(selectedId);
+            if (selectedManager != null) {
+                selectedManager.startAutomatic();
             }
-            airDropManagers.get(candidates.get(candidates.size() - 1).id()).startAutomatic();
         }, delaySeconds * 20L, intervalMinutes * 60L * 20L);
     }
 
@@ -361,6 +357,4 @@ public final class CWAirDropPlugin extends JavaPlugin {
         return razlomManager;
     }
 
-    private record WeightedEvent(String id, double weight) {
-    }
 }
