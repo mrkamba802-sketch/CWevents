@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 2
+config-version: 3
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -11,7 +11,7 @@ spawn:
   world: "world"
   # Центр поиска. Если параметры не заданы, используется точка спавна мира.
   search-radius: 5000
-  max-attempts: 120
+  max-attempts: 1200
   drop-height: 40
   descent-seconds: 30
   crate-material: "CRYING_OBSIDIAN"
@@ -33,6 +33,10 @@ protection:
     fire: "&fВ радиусе &a[радиус] &fиспользовать огонь и кристаллы запрещено."
     pearls: "&fВ радиусе &a[радиус] &fэндер-жемчуг запрещён."
     chorus: "&fВ радиусе &a[радиус] &fплод хоруса запрещён."
+
+# Длительность активной фазы разлома после генерации каньона.
+razlom:
+  lifetime-seconds: 3600
 
 event:
   lifetime-seconds: 2700
@@ -157,11 +161,11 @@ messages:
   help:
     - "&8&m--------------------------------"
     - "&c&lCW-AirDrop &7— команды"
-    - "&e/cwairdrop start &7— запустить событие"
-    - "&e/cwairdrop tp &7— телепортироваться к грузу"
+    - "&e/cwairdrop start <airdrop|razlom> &7— запустить событие"
+    - "&e/cwairdrop tp <airdrop|razlom> &7— телепортироваться к событию"
     - "&e/cwairdrop status &7— статус события"
-    - "&e/cwairdrop create loot <шанс> &7— добавить предмет из руки"
-    - "&e/cwairdrop loot menu &7— меню настройки лута"
+    - "&e/cwairdrop create loot <шанс> <airdrop|razlom> &7— добавить предмет из руки"
+    - "&e/cwairdrop loot menu <airdrop|razlom> &7— меню настройки лута"
     - "&8&m--------------------------------"
   status-active: "&fАктивный груз: &e%x%, %y%, %z%&f. Стадия: &e%status%&f."
   status-inactive: "&7Сейчас нет активного аирдропа."
