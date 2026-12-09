@@ -145,7 +145,10 @@ public final class RazlomOreListener implements Listener {
             }
 
             // Необязательная дополнительная награда из независимой loot-таблицы разлома.
-            if (manager.getConfig().getBoolean("loot.jackpot-bonus-enabled", false)) {
+            boolean hasConfiguredBonus = manager.getLootTable().getKeys().stream()
+                    .anyMatch(key -> manager.getLootTable().getChance(key) > 0.0);
+            if (manager.getConfig().getBoolean("loot.jackpot-bonus-enabled", true)
+                    && hasConfiguredBonus) {
                 for (ItemStack bonus : manager.getLootTable().rollAirdropLoot(1, 1)) {
                     world.dropItemNaturally(dropLocation, bonus);
                 }
