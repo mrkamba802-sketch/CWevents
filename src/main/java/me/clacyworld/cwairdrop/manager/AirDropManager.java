@@ -846,9 +846,11 @@ public final class AirDropManager {
 
     public void sendStatus(org.bukkit.command.CommandSender sender) {
         if (active == null) {
-            sender.sendMessage(Text.component(config.getString(
-                    "messages.status-inactive", "&7Сейчас нет активного аирдропа."
-            )));
+            String inactiveMessage = config.getString(
+                    "messages.status-inactive", "&7%event-name% не активен."
+            ).replace("%event-name%", getDisplayName());
+            sender.sendMessage(Text.component(config.getString("messages.prefix", "")
+                    + inactiveMessage));
             return;
         }
         Location location = active.landing;
