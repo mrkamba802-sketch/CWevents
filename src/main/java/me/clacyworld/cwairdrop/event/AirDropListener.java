@@ -28,6 +28,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
+import org.bukkit.event.entity.FireworkExplodeEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
@@ -41,11 +42,15 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public final class AirDropListener implements Listener {
 
@@ -53,6 +58,8 @@ public final class AirDropListener implements Listener {
     private final AirDropManager manager;
     private final NamespacedKey guardDamageKey;
     private final NamespacedKey guardProjectileDamageKey;
+    private final Set<Firework> monitoredFireworks = new HashSet<>();
+    private BukkitTask fireworkMonitorTask;
 
     public AirDropListener(JavaPlugin plugin, AirDropManager manager) {
         this.plugin = plugin;
@@ -314,14 +321,132 @@ public final class AirDropListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCrossbowFirework(EntityShootBowEvent event) {
         if (!(event.getEntity() instanceof Player player)
-                || !(event.getProjectile() instanceof Firework)) {
+                || !(event.getProjectile() instanceof Firework firework)) {
             return;
         }
 
         if (manager.isProtectedPlayerAction(player, player.getLocation())) {
+            ItemStack refund = createFireworkItem(firework);
+            int before = count(player, Material.FIREWORK_ROCKET);
             event.setCancelled(true);
             sendRestrictionMessage(player, "fireworks",
                     "&fВ радиусе &a[радиус] &fфейерверки запрещены.");
+            refundIfConsumed(player, before, refund);
+        }
+    }
+
+    /**
+     * Не даём фейерверкам, запущенным снаружи, взорваться внутри зоны.
+     * При удалении ракета возвращается исходному игроку с её метаданными.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onRestrictedProjectileLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof Firework firework)
+                || !(firework.getShooter() instanceof Player player)
+                || player.hasPermission(AirDropManager.BYPASS_PERMISSION)) {
+            return;
+        }
+
+        if (manager.isProtectedPlayerAction(player, player.getLocation())) {
+            ItemStack refund = createFireworkItem(firework);
+            int before = count(player, Material.FIREWORK_ROCKET);
+            event.setCancelled(true);
+            sendRestrictionMessage(player, "fireworks",
+                    "&fВ радиусе &a[радиус] &fфейерверки запрещены.");
+            refundIfConsumed(player, before, refund);
+            return;
+        }
+
+        if (manager.hasActiveEvent()) {
+            monitorFirework(firework);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFireworkExplode(FireworkExplodeEvent event) {
+        Firework firework = event.getEntity();
+        if (!manager.isInsideZone(firework.getLocation())
+                || !(firework.getShooter() instanceof Player player)
+                || player.hasPermission(AirDropManager.BYPASS_PERMISSION)) {
+            return;
+        }
+
+        ItemStack refund = createFireworkItem(firework);
+        Location fallback = firework.getLocation().clone();
+        event.setCancelled(true);
+        firework.remove();
+        monitoredFireworks.remove(firework);
+        returnProjectileItem(player, refund, fallback);
+        sendRestrictionMessage(player, "fireworks",
+                "&fВ радиусе &a[радиус] &fфейерверки запрещены.");
+    }
+
+    private void monitorFirework(Firework firework) {
+        monitoredFireworks.add(firework);
+        if (fireworkMonitorTask == null) {
+            fireworkMonitorTask = Bukkit.getScheduler().runTaskTimer(
+                    plugin, this::tickMonitoredFireworks, 1L, 1L);
+        }
+    }
+
+    private void tickMonitoredFireworks() {
+        if (!manager.hasActiveEvent()) {
+            monitoredFireworks.clear();
+            fireworkMonitorTask.cancel();
+            fireworkMonitorTask = null;
+            return;
+        }
+
+        Iterator<Firework> iterator = monitoredFireworks.iterator();
+        while (iterator.hasNext()) {
+            Firework firework = iterator.next();
+            if (firework == null || !firework.isValid() || firework.isDead()) {
+                iterator.remove();
+                continue;
+            }
+
+            if (!(firework.getShooter() instanceof Player player)
+                    || player.hasPermission(AirDropManager.BYPASS_PERMISSION)) {
+                iterator.remove();
+                continue;
+            }
+
+            if (manager.isInsideZone(firework.getLocation())) {
+                ItemStack refund = createFireworkItem(firework);
+                Location fallback = firework.getLocation().clone();
+                firework.remove();
+                returnProjectileItem(player, refund, fallback);
+                sendRestrictionMessage(player, "fireworks",
+                        "&fВ радиусе &a[радиус] &fфейерверки запрещены.");
+                iterator.remove();
+            }
+        }
+
+        if (monitoredFireworks.isEmpty() && fireworkMonitorTask != null) {
+            fireworkMonitorTask.cancel();
+            fireworkMonitorTask = null;
+        }
+    }
+
+    private ItemStack createFireworkItem(Firework firework) {
+        ItemStack item = new ItemStack(Material.FIREWORK_ROCKET);
+        item.setItemMeta(firework.getFireworkMeta());
+        return item;
+    }
+
+    private void refundIfConsumed(Player player, int before, ItemStack refund) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && count(player, refund.getType()) < before) {
+                giveOrDrop(player, refund.clone());
+            }
+        });
+    }
+
+    private void returnProjectileItem(Player player, ItemStack item, Location fallback) {
+        if (player.isOnline()) {
+            giveOrDrop(player, item);
+        } else if (fallback != null && fallback.getWorld() != null) {
+            fallback.getWorld().dropItemNaturally(fallback, item);
         }
     }
 
