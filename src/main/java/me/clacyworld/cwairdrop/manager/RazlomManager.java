@@ -578,9 +578,16 @@ public final class RazlomManager {
         for (int attempt = 0; attempt < maximumAttempts; attempt++) {
             int step = random.nextInt(session.riftHeadings.size());
             double angle = session.riftHeadings.get(step);
-            int x = (int) Math.round(session.center.getX() + Math.cos(angle) * step);
-            int z = (int) Math.round(session.center.getZ() + Math.sin(angle) * step);
-            int groundY = session.riftSurfaceHeights.get(step);
+            double side = random.nextBoolean() ? 1.0 : -1.0;
+            double offset = session.geometryTopWidth / 2.0 + 1.5;
+            double perpendicularX = -Math.sin(angle) * offset * side;
+            double perpendicularZ = Math.cos(angle) * offset * side;
+            int x = (int) Math.round(session.center.getX()
+                    + Math.cos(angle) * step + perpendicularX);
+            int z = (int) Math.round(session.center.getZ()
+                    + Math.sin(angle) * step + perpendicularZ);
+            // Центральная линия разлома уже вырезана — высоту ищем по его внешней кромке.
+            int groundY = world.getHighestBlockYAt(x, z);
             int feetY = groundY + 1;
             if (groundY <= world.getMinHeight() || feetY + 2 >= world.getMaxHeight()) {
                 continue;
