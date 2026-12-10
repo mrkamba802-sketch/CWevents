@@ -937,7 +937,7 @@ public final class AirDropManager {
                 || !Objects.equals(location.getWorld(), session.landing.getWorld())) {
             return false;
         }
-        double radius = Math.max(1.0, config.getDouble("protection.radius", 50.0));
+        double radius = Math.max(1.0, config.getDouble("protection.radius", 100.0));
         // Ограничения образуют вертикальный цилиндр: высота и глубина не влияют на радиус.
         double dx = location.getX() - session.landing.getX();
         double dz = location.getZ() - session.landing.getZ();
