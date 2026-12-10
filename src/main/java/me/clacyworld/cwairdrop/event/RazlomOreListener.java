@@ -1,6 +1,7 @@
 package me.clacyworld.cwairdrop.event;
 
 import me.clacyworld.cwairdrop.manager.RazlomManager;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
@@ -9,7 +10,6 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Firework;
-import org.bukkit.entity.Silverfish;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -36,50 +36,72 @@ public final class RazlomOreListener implements Listener {
         this.manager = manager;
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnstableOreBreak(BlockBreakEvent event) {
         Location blockLocation = event.getBlock().getLocation();
-        if (!manager.consumeUnstableOre(blockLocation)) {
+        if (!manager.isUnstableOre(blockLocation)) {
             return;
         }
 
         Player player = event.getPlayer();
-        ItemStack tool = player.getInventory().getItemInMainHand();
-        if (hasSilkTouch(tool)) {
-            return;
-        }
-
+        ItemStack tool = player.getInventory().getItemInMainHand().clone();
+        boolean silkTouch = hasSilkTouch(tool);
         List<OreOutcome> passedOutcomes = new ArrayList<>();
-        addOutcomeIfPassed(passedOutcomes, OreOutcome.POISON,
-                "instability.poison-chance", 19.0);
-        addOutcomeIfPassed(passedOutcomes, OreOutcome.BLINDNESS,
-                "instability.blindness-chance", 17.0);
-        addOutcomeIfPassed(passedOutcomes, OreOutcome.TRIPLE_DROPS,
-                "instability.triple-drop-chance", 24.0);
-        addOutcomeIfPassed(passedOutcomes, OreOutcome.CREEPER_EXPLOSION,
-                "instability.explosion-chance", 28.0);
-        addOutcomeIfPassed(passedOutcomes, OreOutcome.SILVERFISH,
-                "instability.silverfish-chance", 49.0);
 
-        if (passedOutcomes.isEmpty()) {
-            return;
+        if (!silkTouch) {
+            addOutcomeIfPassed(passedOutcomes, OreOutcome.POISON,
+                    "instability.poison-chance", 19.0);
+            addOutcomeIfPassed(passedOutcomes, OreOutcome.BLINDNESS,
+                    "instability.blindness-chance", 17.0);
+            addOutcomeIfPassed(passedOutcomes, OreOutcome.TRIPLE_DROPS,
+                    "instability.triple-drop-chance", 24.0);
+            addOutcomeIfPassed(passedOutcomes, OreOutcome.CREEPER_EXPLOSION,
+                    "instability.explosion-chance", 28.0);
+            addOutcomeIfPassed(passedOutcomes, OreOutcome.SILVERFISH,
+                    "instability.silverfish-chance", 49.0);
         }
 
-        // Все пять шансов независимы: при нескольких совпадениях срабатывают все
-        // соответствующие эффекты, поэтому каждая указанная вероятность сохраняется.
-        for (OreOutcome outcome : passedOutcomes) {
-            switch (outcome) {
-                case POISON -> applyOreEffect(player, PotionEffectType.POISON,
-                        "instability.poison-duration-seconds", 8,
-                        "instability.poison-amplifier", 3);
-                case BLINDNESS -> applyOreEffect(player, PotionEffectType.BLINDNESS,
-                        "instability.blindness-duration-seconds", 8,
-                        "instability.blindness-amplifier", 1);
-                case TRIPLE_DROPS -> multiplyOreDrops(event, player, tool, blockLocation, 3);
-                case CREEPER_EXPLOSION -> triggerCreeperExplosion(blockLocation);
-                case SILVERFISH -> spawnSilverfish(player, blockLocation);
+        // Предметы считываются до разрушения блока. Отключаем обычный дроп только
+        // для тройного исхода, а сами предметы выдаём после завершения всех обработчиков.
+        List<ItemStack> originalDrops = List.of();
+        if (passedOutcomes.contains(OreOutcome.TRIPLE_DROPS) && event.isDropItems()) {
+            originalDrops = event.getBlock().getDrops(tool, player).stream()
+                    .map(ItemStack::clone).toList();
+            if (!originalDrops.isEmpty()) {
+                event.setDropItems(false);
+            } else {
+                passedOutcomes.remove(OreOutcome.TRIPLE_DROPS);
             }
+        } else {
+            passedOutcomes.remove(OreOutcome.TRIPLE_DROPS);
         }
+
+        List<ItemStack> dropsSnapshot = originalDrops;
+        List<OreOutcome> outcomesSnapshot = List.copyOf(passedOutcomes);
+        // Event может быть отменён другим плагином на более позднем приоритете.
+        // Следующий тик видит окончательное состояние отмены и не выдаёт побочные эффекты.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (event.isCancelled() || !manager.consumeUnstableOre(blockLocation)) {
+                return;
+            }
+            if (silkTouch || !player.isOnline()) {
+                return;
+            }
+
+            for (OreOutcome outcome : outcomesSnapshot) {
+                switch (outcome) {
+                    case POISON -> applyOreEffect(player, PotionEffectType.POISON,
+                            "instability.poison-duration-seconds", 8,
+                            "instability.poison-amplifier", 3);
+                    case BLINDNESS -> applyOreEffect(player, PotionEffectType.BLINDNESS,
+                            "instability.blindness-duration-seconds", 8,
+                            "instability.blindness-amplifier", 1);
+                    case TRIPLE_DROPS -> multiplyOreDrops(player, blockLocation, dropsSnapshot, 3);
+                    case CREEPER_EXPLOSION -> triggerCreeperExplosion(blockLocation);
+                    case SILVERFISH -> manager.spawnRiftSilverfish(player);
+                }
+            }
+        });
     }
 
     private void addOutcomeIfPassed(List<OreOutcome> outcomes, OreOutcome outcome,
@@ -102,16 +124,15 @@ public final class RazlomOreListener implements Listener {
                 true, true, true));
     }
 
-    private void multiplyOreDrops(BlockBreakEvent event, Player player,
-                                  ItemStack tool, Location location, int multiplier) {
-        event.setDropItems(false);
+    private void multiplyOreDrops(Player player, Location location,
+                                  List<ItemStack> originalDrops, int multiplier) {
         World world = location.getWorld();
-        if (world == null) {
+        if (world == null || originalDrops.isEmpty()) {
             return;
         }
 
         Location dropLocation = location.clone().add(0.5, 0.5, 0.5);
-        for (ItemStack drop : event.getBlock().getDrops(tool, player)) {
+        for (ItemStack drop : originalDrops) {
             int remaining = drop.getAmount() * multiplier;
             int maxStack = Math.max(1, drop.getMaxStackSize());
             while (remaining > 0) {
@@ -143,20 +164,6 @@ public final class RazlomOreListener implements Listener {
                 world.createExplosion(center, power, false, false);
             }
         }, delay);
-    }
-
-    private void spawnSilverfish(Player player, Location location) {
-        World world = location.getWorld();
-        if (world == null) {
-            return;
-        }
-        Location spawn = location.clone().add(0.5, 0.1, 0.5);
-        Silverfish silverfish = world.spawn(spawn, Silverfish.class);
-        silverfish.setCustomName(org.bukkit.ChatColor.translateAlternateColorCodes('&',
-                manager.getConfig().getString("instability.silverfish-name",
-                        "&8Чешуйница разлома")));
-        silverfish.setCustomNameVisible(true);
-        silverfish.setTarget(player);
     }
 
     private boolean hasSilkTouch(ItemStack tool) {
