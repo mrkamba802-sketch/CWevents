@@ -58,6 +58,7 @@ hologram:
   countdown: "&eДо открытия: &f%seconds% сек."
   self-destruct: "&cСамоуничтожение через &f%seconds% сек.!"
 
+# Салатовый цвет BossBar задаётся через BarColor.GREEN.
 bossbar:
   title: "&aОбычный Аирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
   status:
