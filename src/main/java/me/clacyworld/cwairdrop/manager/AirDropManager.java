@@ -66,7 +66,7 @@ public final class AirDropManager {
     private final String eventId;
     private final NamespacedKey guardDamageKey;
     private final Random random = new Random();
-    private final BossBar bossBar = Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SEGMENTED_10);
+    private final BossBar bossBar;
 
     private BukkitTask tickerTask;
     private BukkitTask automaticTask;
@@ -82,8 +82,18 @@ public final class AirDropManager {
         this.config = config;
         this.eventId = eventId;
         this.guardDamageKey = new NamespacedKey(plugin, "airdrop_guard_damage");
+        this.bossBar = Bukkit.createBossBar(
+                "", bossBarColorFor(eventId), BarStyle.SEGMENTED_10);
 
         this.tickerTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private static BarColor bossBarColorFor(String eventId) {
+        return switch (eventId) {
+            case "airdrop2" -> BarColor.YELLOW; // ближайший стандартный цвет к оранжевому
+            case "airdrop3" -> BarColor.PINK;   // светло-красный
+            default -> BarColor.GREEN;          // салатовый
+        };
     }
 
     public boolean startManual() {
@@ -139,31 +149,46 @@ public final class AirDropManager {
         locationSearchTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             // Если поиск пересёк границу ночного окна, не начинаем новый аирдроп.
             if (plugin.isAirdropRestTime()) {
-                locationSearchTask.cancel();
-                locationSearchTask = null;
-                starting = false;
+                cancelLocationSearch();
                 if (!automatic) {
                     broadcastSimple("messages.rest-hours");
                 }
                 return;
             }
 
-            Location landing = search.next(2);
-            if (landing != null) {
-                locationSearchTask.cancel();
-                locationSearchTask = null;
-                starting = false;
-                completeStart(landing, automatic);
-                return;
-            }
-            if (search.isFinished()) {
-                locationSearchTask.cancel();
-                locationSearchTask = null;
-                starting = false;
-                broadcastSimple("messages.start-failed");
-            }
+            // Чанк кандидата сначала подготавливается асинхронно. Проверка поверхности
+            // и WorldGuard выполняется после загрузки на основном потоке сервера.
+            search.nextAsync(plugin, landing -> {
+                if (!starting) {
+                    return;
+                }
+                if (plugin.isAirdropRestTime()) {
+                    cancelLocationSearch();
+                    if (!automatic) {
+                        broadcastSimple("messages.rest-hours");
+                    }
+                    return;
+                }
+                if (landing != null) {
+                    cancelLocationSearch();
+                    completeStart(landing, automatic);
+                    return;
+                }
+                if (search.isFinished()) {
+                    cancelLocationSearch();
+                    broadcastSimple("messages.start-failed");
+                }
+            });
         }, 1L, 1L);
         return true;
+    }
+
+    private void cancelLocationSearch() {
+        if (locationSearchTask != null) {
+            locationSearchTask.cancel();
+            locationSearchTask = null;
+        }
+        starting = false;
     }
 
     private void completeStart(Location landing, boolean automatic) {
