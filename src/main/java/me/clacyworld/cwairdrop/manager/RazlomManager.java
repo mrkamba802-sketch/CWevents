@@ -296,9 +296,9 @@ public final class RazlomManager {
         initializeRiftGeometry(session);
 
         int blocksPerTick = Math.max(1,
-                Math.min(40, config.getInt("rift.blocks-per-tick", 20)));
+                Math.min(20, config.getInt("rift.blocks-per-tick", 20)));
         double tickBudgetMillis = Math.max(0.5,
-                Math.min(4.0, config.getDouble("rift.tick-budget-ms", 1.5)));
+                Math.min(2.5, config.getDouble("rift.tick-budget-ms", 1.5)));
         long tickBudgetNanos = (long) (tickBudgetMillis * 1_000_000.0);
         session.generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.GENERATING) {
@@ -329,7 +329,7 @@ public final class RazlomManager {
             }
 
             if (!session.chunksReady) {
-                loadGenerationChunksBatch(session, 1);
+                loadGenerationChunksBatch(session);
                 return;
             }
 
@@ -442,7 +442,7 @@ public final class RazlomManager {
      * потоке. Запрашиваем только один чанк одновременно, чтобы не создавать очередь
      * тяжёлой генерации и не блокировать тик вызовом getChunkAt().
      */
-    private void loadGenerationChunksBatch(Session session, int chunksPerTick) {
+    private void loadGenerationChunksBatch(Session session) {
         if (session.chunkLoadPending || session.chunkLoadFailed) {
             return;
         }
@@ -591,7 +591,7 @@ public final class RazlomManager {
             // Ограничиваем поиск пятью кандидатами за тик: чтение поверхности,
             // проверка свободного пространства и запросы WorldGuard распределены.
             int checks = 0;
-            while (checks < 5 && search.attempts < search.maximumAttempts
+            while (checks < 1 && search.attempts < search.maximumAttempts
                     && search.safeSpawns.size() < search.requested) {
                 search.attempts++;
                 Location safeSpawn = findSafeSpiderSpawn(session, search.safeSpawns);
@@ -764,9 +764,9 @@ public final class RazlomManager {
         updateBossBar(session);
 
         int blocksPerTick = Math.max(1,
-                Math.min(40, config.getInt("collapse.blocks-per-tick", 20)));
+                Math.min(20, config.getInt("collapse.blocks-per-tick", 20)));
         double tickBudgetMillis = Math.max(0.5,
-                Math.min(4.0, config.getDouble("collapse.tick-budget-ms", 1.5)));
+                Math.min(2.5, config.getDouble("collapse.tick-budget-ms", 1.5)));
         long tickBudgetNanos = (long) (tickBudgetMillis * 1_000_000.0);
         session.collapseTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.COLLAPSING) {
