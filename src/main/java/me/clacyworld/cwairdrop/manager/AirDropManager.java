@@ -883,7 +883,10 @@ public final class AirDropManager {
             return false;
         }
         double radius = Math.max(1.0, config.getDouble("protection.radius", 50.0));
-        return location.distanceSquared(session.landing) <= radius * radius;
+        // Ограничения образуют вертикальный цилиндр: высота и глубина не влияют на радиус.
+        double dx = location.getX() - session.landing.getX();
+        double dz = location.getZ() - session.landing.getZ();
+        return dx * dx + dz * dz <= radius * radius;
     }
 
     public boolean isProtectedPlayerAction(Player player, Location location) {
