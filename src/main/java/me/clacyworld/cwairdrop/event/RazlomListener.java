@@ -7,8 +7,10 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Trident;
+import org.bukkit.event.entity.FireworkExplodeEvent;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -40,8 +42,8 @@ public final class RazlomListener implements Listener {
 
     private final JavaPlugin plugin;
     private final RazlomManager manager;
-    private final Set<Trident> monitoredTridents = new HashSet<>();
-    private BukkitTask tridentMonitorTask;
+    private final Set<Projectile> monitoredProjectiles = new HashSet<>();
+    private BukkitTask projectileMonitorTask;
 
     public RazlomListener(JavaPlugin plugin, RazlomManager manager) {
         this.plugin = plugin;
@@ -146,26 +148,34 @@ public final class RazlomListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (event.getEntity() instanceof Trident trident
-                && trident.getShooter() instanceof Player player) {
-            if (manager.isProtectedPlayerAction(player, player.getLocation())) {
-                event.setCancelled(true);
-                warn(player, "tridents",
-                        "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
-                return;
-            }
-            if (!manager.hasQuarantineBypass(player)) {
-                monitorTrident(trident);
-            }
+        Projectile projectile = event.getEntity();
+        if (!(projectile.getShooter() instanceof Player player)
+                || manager.hasQuarantineBypass(player)) {
+            return;
         }
 
-        // Фейерверк, запущенный рукой/арбалетом в карантинной зоне.
-        if (event.getEntity() instanceof Firework firework
-                && firework.getShooter() instanceof Player player
-                && manager.isProtectedPlayerAction(player, player.getLocation())) {
+        ItemStack refund = createRestrictedProjectileItem(projectile);
+        if (refund == null) {
+            return;
+        }
+
+        String messageKey = projectile instanceof Trident ? "tridents" : "fireworks";
+        String fallback = projectile instanceof Trident
+                ? "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены."
+                : "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.";
+
+        if (manager.isProtectedPlayerAction(player, player.getLocation())) {
+            int before = count(player, refund.getType());
             event.setCancelled(true);
-            warn(player, "fireworks",
-                    "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
+            warn(player, messageKey, fallback);
+            refundIfConsumed(player, before, refund);
+            return;
+        }
+
+        // Снаряд отслеживается до попадания в карантин. При входе его действие
+        // отменяется, а исходный предмет возвращается бросившему игроку.
+        if (manager.hasActiveEvent()) {
+            monitorProjectile(projectile);
         }
     }
 
@@ -178,71 +188,148 @@ public final class RazlomListener implements Listener {
         }
         if (manager.isInsideQuarantine(trident.getLocation())
                 || manager.isInsideQuarantine(event.getEntity().getLocation())) {
+            ItemStack refund = trident.getItem().clone();
+            Location fallback = trident.getLocation().clone();
             event.setCancelled(true);
             trident.remove();
+            returnProjectileItem(player, refund, fallback);
             warn(player, "tridents",
                     "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
         }
     }
 
-    private void monitorTrident(Trident trident) {
-        monitoredTridents.add(trident);
-        if (tridentMonitorTask == null) {
-            tridentMonitorTask = Bukkit.getScheduler().runTaskTimer(
-                    plugin, this::tickMonitoredTridents, 1L, 1L);
-        }
-    }
-
-    private void tickMonitoredTridents() {
-        if (!manager.hasActiveEvent()) {
-            monitoredTridents.clear();
-            tridentMonitorTask.cancel();
-            tridentMonitorTask = null;
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFireworkExplode(FireworkExplodeEvent event) {
+        Firework firework = event.getEntity();
+        if (!manager.isInsideQuarantine(firework.getLocation())
+                || !(firework.getShooter() instanceof Player player)
+                || manager.hasQuarantineBypass(player)) {
             return;
         }
 
-        Iterator<Trident> iterator = monitoredTridents.iterator();
+        ItemStack refund = createFireworkItem(firework);
+        Location fallback = firework.getLocation().clone();
+        event.setCancelled(true);
+        firework.remove();
+        monitoredProjectiles.remove(firework);
+        returnProjectileItem(player, refund, fallback);
+        warn(player, "fireworks",
+                "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
+    }
+
+    private void monitorProjectile(Projectile projectile) {
+        monitoredProjectiles.add(projectile);
+        if (projectileMonitorTask == null) {
+            projectileMonitorTask = Bukkit.getScheduler().runTaskTimer(
+                    plugin, this::tickMonitoredProjectiles, 1L, 1L);
+        }
+    }
+
+    private void tickMonitoredProjectiles() {
+        if (!manager.hasActiveEvent()) {
+            monitoredProjectiles.clear();
+            projectileMonitorTask.cancel();
+            projectileMonitorTask = null;
+            return;
+        }
+
+        Iterator<Projectile> iterator = monitoredProjectiles.iterator();
         while (iterator.hasNext()) {
-            Trident trident = iterator.next();
-            if (trident == null || !trident.isValid() || trident.isDead()) {
+            Projectile projectile = iterator.next();
+            if (projectile == null || !projectile.isValid() || projectile.isDead()) {
                 iterator.remove();
                 continue;
             }
 
-            if (!(trident.getShooter() instanceof Player player)) {
-                iterator.remove();
-                continue;
-            }
-            if (manager.hasQuarantineBypass(player)) {
+            if (!(projectile.getShooter() instanceof Player player)
+                    || manager.hasQuarantineBypass(player)) {
                 iterator.remove();
                 continue;
             }
 
-            if (manager.isInsideQuarantine(trident.getLocation())) {
-                trident.remove();
-                if (player.isOnline()) {
-                    warn(player, "tridents",
-                            "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
+            if (manager.isInsideQuarantine(projectile.getLocation())) {
+                ItemStack refund = createRestrictedProjectileItem(projectile);
+                Location fallback = projectile.getLocation().clone();
+                projectile.remove();
+                if (refund != null) {
+                    returnProjectileItem(player, refund, fallback);
+                    warn(player, projectile instanceof Trident ? "tridents" : "fireworks",
+                            projectile instanceof Trident
+                                    ? "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены."
+                                    : "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
                 }
                 iterator.remove();
             }
         }
 
-        if (monitoredTridents.isEmpty() && tridentMonitorTask != null) {
-            tridentMonitorTask.cancel();
-            tridentMonitorTask = null;
+        if (monitoredProjectiles.isEmpty() && projectileMonitorTask != null) {
+            projectileMonitorTask.cancel();
+            projectileMonitorTask = null;
         }
+    }
+
+    private ItemStack createRestrictedProjectileItem(Projectile projectile) {
+        if (projectile instanceof Trident trident) {
+            return trident.getItem().clone();
+        }
+        if (projectile instanceof Firework firework) {
+            return createFireworkItem(firework);
+        }
+        return null;
+    }
+
+    private ItemStack createFireworkItem(Firework firework) {
+        ItemStack item = new ItemStack(Material.FIREWORK_ROCKET);
+        item.setItemMeta(firework.getFireworkMeta());
+        return item;
+    }
+
+    private void refundIfConsumed(Player player, int before, ItemStack refund) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && count(player, refund.getType()) < before) {
+                giveOrDrop(player, refund.clone());
+            }
+        });
+    }
+
+    private void returnProjectileItem(Player player, ItemStack item, Location fallback) {
+        if (player.isOnline()) {
+            giveOrDrop(player, item);
+        } else if (fallback != null && fallback.getWorld() != null) {
+            fallback.getWorld().dropItemNaturally(fallback, item);
+        }
+    }
+
+    private int count(Player player, Material material) {
+        int count = 0;
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == material) {
+                count += stack.getAmount();
+            }
+        }
+        return count;
+    }
+
+    private void giveOrDrop(Player player, ItemStack item) {
+        var leftovers = player.getInventory().addItem(item);
+        leftovers.values().forEach(leftover ->
+                player.getWorld().dropItemNaturally(player.getLocation(), leftover));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCrossbowFirework(EntityShootBowEvent event) {
-        if (event.getProjectile() instanceof Firework
-                && event.getEntity() instanceof Player player
-                && manager.isProtectedPlayerAction(player, player.getLocation())) {
-            event.setCancelled(true);
-            warn(player, "fireworks",
-                    "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
+        if (!(event.getProjectile() instanceof Firework firework)
+                || !(event.getEntity() instanceof Player player)
+                || !manager.isProtectedPlayerAction(player, player.getLocation())) {
+            return;
         }
+
+        ItemStack refund = createFireworkItem(firework);
+        int before = count(player, Material.FIREWORK_ROCKET);
+        event.setCancelled(true);
+        warn(player, "fireworks",
+                "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
+        refundIfConsumed(player, before, refund);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
