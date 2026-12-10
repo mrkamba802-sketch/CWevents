@@ -66,6 +66,7 @@ instability:
   triple-drop-chance: 24.0
   explosion-chance: 28.0
   silverfish-chance: 49.0
+  silverfish-max-count: 20 # Максимум одновременно живых чешуйниц от нестабильных руд
   poison-duration-seconds: 8
   poison-amplifier: 3
   blindness-duration-seconds: 8
