@@ -780,6 +780,12 @@ public final class RazlomManager {
             }
         }
         session.riftSpiders.clear();
+        for (org.bukkit.entity.Silverfish silverfish : session.riftSilverfish) {
+            if (silverfish.isValid()) {
+                silverfish.remove();
+            }
+        }
+        session.riftSilverfish.clear();
         for (ChunkState state : session.chunks.values()) {
             try {
                 if (state.chunk().isForceLoaded() != state.wasForceLoaded()) {
@@ -857,15 +863,7 @@ public final class RazlomManager {
     }
 
     public boolean isProtectedPlayerAction(Player player, Location location) {
-        if (player == null || !isInsideQuarantine(location)) {
-            return false;
-        }
-        String permission = config.getString("quarantine.bypass-permission", "cwairdrop.bypass");
-        boolean bypass = player.hasPermission(AirDropManager.ADMIN_PERMISSION);
-        if (permission != null && !permission.isBlank()) {
-            bypass = bypass || player.hasPermission(permission);
-        }
-        return !bypass;
+        return player != null && !hasQuarantineBypass(player) && isInsideQuarantine(location);
     }
 
     public boolean hasActiveEvent() {
@@ -875,6 +873,94 @@ public final class RazlomManager {
     public boolean isRiftSpider(org.bukkit.entity.Entity entity) {
         return entity instanceof Spider spider
                 && spider.getPersistentDataContainer().has(riftSpiderKey, PersistentDataType.BYTE);
+    }
+
+    /**
+     * Создаёт чешуйницу только во время активной фазы разлома и ограничивает
+     * число одновременно живых чешуйниц для всего события.
+     */
+    public void spawnRiftSilverfish(Player target) {
+        Session session = active;
+        if (session == null || session.phase != Phase.ACTIVE || target == null
+                || !target.isOnline() || !Objects.equals(target.getWorld(), session.center.getWorld())) {
+            return;
+        }
+
+        int maximum = Math.max(0, Math.min(64,
+                config.getInt("instability.silverfish-max-count", 20)));
+        if (maximum == 0) {
+            return;
+        }
+
+        session.riftSilverfish.removeIf(silverfish ->
+                silverfish == null || !silverfish.isValid() || silverfish.isDead());
+        if (session.riftSilverfish.size() >= maximum) {
+            return;
+        }
+
+        Location spawn = findSafeSilverfishSpawn(session, target);
+        if (spawn == null) {
+            return;
+        }
+
+        org.bukkit.entity.Silverfish silverfish =
+                session.center.getWorld().spawn(spawn, org.bukkit.entity.Silverfish.class);
+        silverfish.setCustomName(Text.legacy(config.getString(
+                "instability.silverfish-name", "&8Чешуйница разлома")));
+        silverfish.setCustomNameVisible(true);
+        silverfish.setTarget(target);
+        session.riftSilverfish.add(silverfish);
+    }
+
+    private Location findSafeSilverfishSpawn(Session session, Player target) {
+        World world = session.center.getWorld();
+        Location origin = target.getLocation();
+        int baseX = origin.getBlockX();
+        int baseY = origin.getBlockY();
+        int baseZ = origin.getBlockZ();
+        int[] yOffsets = {0, 1, -1, 2};
+
+        // Ищем свободную площадку рядом с игроком, а не в сломанном блоке руды.
+        for (int radius = 1; radius <= 2; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                        continue;
+                    }
+                    int x = baseX + dx;
+                    int z = baseZ + dz;
+                    for (int yOffset : yOffsets) {
+                        int feetY = baseY + yOffset;
+                        if (feetY <= world.getMinHeight() || feetY + 1 >= world.getMaxHeight()) {
+                            continue;
+                        }
+                        Material ground = world.getBlockAt(x, feetY - 1, z).getType();
+                        if (!isSafeSpiderGround(ground)
+                                || !world.getBlockAt(x, feetY, z).isPassable()
+                                || !world.getBlockAt(x, feetY + 1, z).isPassable()) {
+                            continue;
+                        }
+
+                        Location spawn = new Location(world, x + 0.5, feetY, z + 0.5);
+                        if (!world.getWorldBorder().isInside(spawn)
+                                || worldGuard.isProtected(spawn)
+                                || worldGuard.isProtected(new Location(world, x + 0.5, feetY - 1, z + 0.5))) {
+                            continue;
+                        }
+                        return spawn;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean hasQuarantineBypass(Player player) {
+        if (player == null) {
+            return false;
+        }
+        String permission = config.getString("quarantine.bypass-permission", "cwairdrop.bypass");
+        return permission != null && !permission.isBlank() && player.hasPermission(permission);
     }
 
     public boolean hasQuarantineActive() {
@@ -893,8 +979,14 @@ public final class RazlomManager {
         return config;
     }
 
+    public boolean isUnstableOre(Location location) {
+        return active != null && active.phase == Phase.ACTIVE && location != null
+                && active.unstableOres.contains(location.getBlock().getLocation());
+    }
+
     public boolean consumeUnstableOre(Location location) {
-        return active != null && location != null && active.unstableOres.remove(location.getBlock().getLocation());
+        return active != null && active.phase == Phase.ACTIVE && location != null
+                && active.unstableOres.remove(location.getBlock().getLocation());
     }
 
     public boolean teleportToCenter(Player player) {
@@ -1095,7 +1187,9 @@ public final class RazlomManager {
                         return;
                     }
                     lastCheckedY = nextCheckY;
-                    nextCheckY += 8;
+                    // Проверяем каждый уровень высоты: шаг в 8 блоков мог пропустить
+                    // небольшой вертикальный WorldGuard-регион между контрольными точками.
+                    nextCheckY++;
                     remaining--;
                     continue;
                 }
@@ -1168,6 +1262,7 @@ public final class RazlomManager {
         private final NavigableMap<Integer, List<BlockPos>> layers = new TreeMap<>();
         private final List<Integer> riftSurfaceHeights = new ArrayList<>();
         private final List<Spider> riftSpiders = new ArrayList<>();
+        private final List<org.bukkit.entity.Silverfish> riftSilverfish = new ArrayList<>();
         private List<BlockPos> generationQueue = List.of();
         private Iterator<List<BlockPos>> generationLayerIterator;
         private List<BlockPos> currentGenerationLayer;
