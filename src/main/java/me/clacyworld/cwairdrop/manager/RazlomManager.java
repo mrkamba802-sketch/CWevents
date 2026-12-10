@@ -651,43 +651,38 @@ public final class RazlomManager {
         }
 
         int step = random.nextInt(session.riftHeadings.size());
-            double angle = session.riftHeadings.get(step);
-            double side = random.nextBoolean() ? 1.0 : -1.0;
-            double offset = session.geometryTopWidth / 2.0 + 1.5;
-            double perpendicularX = -Math.sin(angle) * offset * side;
-            double perpendicularZ = Math.cos(angle) * offset * side;
-            int x = (int) Math.round(session.center.getX()
-                    + Math.cos(angle) * step + perpendicularX);
-            int z = (int) Math.round(session.center.getZ()
-                    + Math.sin(angle) * step + perpendicularZ);
-            // Центральная линия разлома уже вырезана — высоту ищем по его внешней кромке.
-            int groundY = world.getHighestBlockYAt(x, z);
-            int feetY = groundY + 1;
-            if (groundY <= world.getMinHeight() || feetY + 2 >= world.getMaxHeight()) {
-                continue;
-            }
-
-            Material ground = world.getBlockAt(x, groundY, z).getType();
-            if (!isSafeSpiderGround(ground)) {
-                continue;
-            }
-
-            Location spawn = new Location(world, x + 0.5, feetY, z + 0.5);
-            if (!world.getWorldBorder().isInside(spawn)
-                    || !hasSpiderClearance(world, x, feetY, z)
-                    || worldGuard.isProtected(spawn)
-                    || worldGuard.isProtected(new Location(world, x + 0.5, groundY, z + 0.5))) {
-                continue;
-            }
-
-            boolean tooClose = reserved.stream()
-                    .anyMatch(existing -> existing.distanceSquared(spawn) < 9.0);
-            if (tooClose) {
-                return null;
-            }
-            return spawn;
+        double angle = session.riftHeadings.get(step);
+        double side = random.nextBoolean() ? 1.0 : -1.0;
+        double offset = session.geometryTopWidth / 2.0 + 1.5;
+        double perpendicularX = -Math.sin(angle) * offset * side;
+        double perpendicularZ = Math.cos(angle) * offset * side;
+        int x = (int) Math.round(session.center.getX()
+                + Math.cos(angle) * step + perpendicularX);
+        int z = (int) Math.round(session.center.getZ()
+                + Math.sin(angle) * step + perpendicularZ);
+        // Центральная линия разлома уже вырезана — высоту ищем по его внешней кромке.
+        int groundY = world.getHighestBlockYAt(x, z);
+        int feetY = groundY + 1;
+        if (groundY <= world.getMinHeight() || feetY + 2 >= world.getMaxHeight()) {
+            return null;
         }
-        return null;
+
+        Material ground = world.getBlockAt(x, groundY, z).getType();
+        if (!isSafeSpiderGround(ground)) {
+            return null;
+        }
+
+        Location spawn = new Location(world, x + 0.5, feetY, z + 0.5);
+        if (!world.getWorldBorder().isInside(spawn)
+                || !hasSpiderClearance(world, x, feetY, z)
+                || worldGuard.isProtected(spawn)
+                || worldGuard.isProtected(new Location(world, x + 0.5, groundY, z + 0.5))) {
+            return null;
+        }
+
+        boolean tooClose = reserved.stream()
+                .anyMatch(existing -> existing.distanceSquared(spawn) < 9.0);
+        return tooClose ? null : spawn;
     }
 
     private boolean hasSpiderClearance(World world, int x, int feetY, int z) {
