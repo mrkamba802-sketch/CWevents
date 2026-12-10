@@ -319,8 +319,8 @@ public final class AirDropManager {
         Location standLocation = session.landing.clone().add(0.0, 0.7, 0.0);
         session.crateStand.teleport(standLocation);
 
-        Location titleLocation = session.landing.clone().add(0.5, 2.55, 0.5);
-        Location timerLocation = session.landing.clone().add(0.5, 2.25, 0.5);
+        Location titleLocation = session.landing.clone().add(0.0, 2.55, 0.0);
+        Location timerLocation = session.landing.clone().add(0.0, 2.25, 0.0);
         session.hologramTitle = spawnHologramLine(titleLocation,
                 config.getString("hologram.title", "%event-name%")
                         .replace("%event-name%", getDisplayName()));
@@ -329,7 +329,7 @@ public final class AirDropManager {
 
         session.world().playSound(session.landing, Sound.ENTITY_GENERIC_EXPLODE, 1.6f, 0.85f);
         session.world().spawnParticle(Particle.EXPLOSION,
-                session.landing.clone().add(0.5, 0.3, 0.5), 1, 0.2, 0.2, 0.2, 0.0);
+                session.landing.clone().add(0.0, 0.3, 0.0), 1, 0.2, 0.2, 0.2, 0.0);
 
         broadcastSimple("messages.landed");
         updateHologram(session, session.capturePlayersNearby);
@@ -642,11 +642,11 @@ public final class AirDropManager {
                 session.landing, Sound.ENTITY_GENERIC_EXPLODE, 2.0f, 0.75f
         );
         session.landing.getWorld().spawnParticle(
-                Particle.EXPLOSION_EMITTER, session.landing.clone().add(0.5, 1.0, 0.5),
+                Particle.EXPLOSION_EMITTER, session.landing.clone().add(0.0, 1.0, 0.0),
                 1, 0.25, 0.25, 0.25, 0.0
         );
         session.landing.getWorld().spawnParticle(
-                Particle.TOTEM_OF_UNDYING, session.landing.clone().add(0.5, 1.0, 0.5),
+                Particle.TOTEM_OF_UNDYING, session.landing.clone().add(0.0, 1.0, 0.0),
                 45, 0.65, 0.75, 0.65, 0.18
         );
         broadcastSimple("messages.opened");
@@ -697,10 +697,10 @@ public final class AirDropManager {
     }
 
     /**
-     * Равномерно распределяет заранее выбранные 17–29 наград по всей длительности фонтана.
+     * Равномерно распределяет выбранные 6–15 наград по всей длительности фонтана.
      */
     private void spawnLootBurst(AirDropSession session) {
-        Location origin = session.landing.clone().add(0.5, 1.15, 0.5);
+        Location origin = session.landing.clone().add(0.0, 1.15, 0.0);
         int remainingItems = session.lootItems.size() - session.lootItemIndex;
         int remainingBursts = Math.max(1, session.lootTotalBursts - session.lootBursts);
         int itemsThisBurst = Math.max(1,
@@ -711,10 +711,14 @@ public final class AirDropManager {
             ItemStack stack = session.lootItems.get(session.lootItemIndex++);
             Item item = session.world().dropItem(origin, stack);
             item.setPickupDelay(10);
+            // Каждая награда получает своё направление и случайную дальность до 10 блоков.
+            double angle = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
+            double distance = ThreadLocalRandom.current().nextDouble(0.75, 10.0);
+            double horizontalSpeed = distance / 16.5;
             item.setVelocity(new Vector(
-                    ThreadLocalRandom.current().nextDouble(-0.22, 0.22),
-                    ThreadLocalRandom.current().nextDouble(0.32, 0.62),
-                    ThreadLocalRandom.current().nextDouble(-0.22, 0.22)
+                    Math.cos(angle) * horizontalSpeed,
+                    0.42,
+                    Math.sin(angle) * horizontalSpeed
             ));
         }
 
@@ -768,7 +772,7 @@ public final class AirDropManager {
         session.phase = Phase.ASCENDING;
         session.ascentTicks = 0;
 
-        Location origin = session.landing.clone().add(0.5, 0.8, 0.5);
+        Location origin = session.landing.clone().add(0.0, 0.8, 0.0);
         World world = session.world();
         for (int index = 0; index < 3; index++) {
             long delay = index * 8L;
@@ -803,7 +807,7 @@ public final class AirDropManager {
         double progress = Math.min(1.0, session.ascentTicks / (double) durationTicks);
         double height = Math.max(1.0,
                 config.getDouble("event.ascent-height", 25.0));
-        Location current = session.landing.clone().add(0.5, 0.8 + height * progress, 0.5);
+        Location current = session.landing.clone().add(0.0, 0.8 + height * progress, 0.0);
 
         if (session.crateStand != null && session.crateStand.isValid()) {
             session.crateStand.teleport(current);
