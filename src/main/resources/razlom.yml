@@ -30,7 +30,9 @@ rift:
   width-min: 3
   width-max: 5
   minimum-y: -50
-  blocks-per-tick: 100
+  # Лимит изменений блоков за тик; код дополнительно ограничивает работу бюджетом времени.
+  blocks-per-tick: 20
+  tick-budget-ms: 1.5
   ore-wall-chance: 18.0
   ancient-debris-chance: 2.0
   spiders:
@@ -78,7 +80,9 @@ instability:
 
 collapse:
   warning-seconds: 60
-  blocks-per-tick: 100
+  # Схлопывание использует тот же щадящий лимит нагрузки, что и генерация.
+  blocks-per-tick: 20
+  tick-budget-ms: 1.5
   duration-seconds: 15
   warning-message: "&cРазлом начинает схлопываться! Выбирайтесь на поверхность!"
 
