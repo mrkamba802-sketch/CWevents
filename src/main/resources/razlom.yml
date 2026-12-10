@@ -47,6 +47,7 @@ rift:
     - GILDED_BLACKSTONE
 
 quarantine:
+  # Горизонтальный радиус по X/Z; ограничения действуют на любой высоте и глубине.
   radius: 125.0
   bypass-permission: "cwairdrop.bypass"
   # Отдельные предупреждения для каждого запрета. %radius% заменяется радиусом карантина.
