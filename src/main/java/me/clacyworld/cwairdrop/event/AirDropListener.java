@@ -11,6 +11,8 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Openable;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.Drowned;
+import org.bukkit.entity.Trident;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Projectile;
@@ -77,10 +79,20 @@ public final class AirDropListener implements Listener {
 
         Double damage = shooter.getPersistentDataContainer().get(
                 guardDamageKey, PersistentDataType.DOUBLE);
-        if (damage != null) {
-            projectile.getPersistentDataContainer().set(
-                    guardProjectileDamageKey, PersistentDataType.DOUBLE, damage);
+        if (damage == null) {
+            return;
         }
+
+        // Легендарные утопленники не бросают трезубцы: их оружие остаётся во второй руке.
+        if (shooter instanceof Drowned drowned && projectile instanceof Trident
+                && drowned.getEquipment() != null
+                && drowned.getEquipment().getItemInOffHand().getType() == Material.TRIDENT) {
+            event.setCancelled(true);
+            return;
+        }
+
+        projectile.getPersistentDataContainer().set(
+                guardProjectileDamageKey, PersistentDataType.DOUBLE, damage);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -100,6 +112,11 @@ public final class AirDropListener implements Listener {
         }
         if (damage != null) {
             event.setDamage(Math.max(0.0, damage));
+            if (event.getDamager() instanceof Drowned drowned
+                    && drowned.getEquipment() != null
+                    && drowned.getEquipment().getItemInOffHand().getType() == Material.TRIDENT) {
+                drowned.swingOffHand();
+            }
         }
     }
 
