@@ -524,34 +524,19 @@ public final class RazlomManager {
                 config.getDouble("rift.spiders.health", 40.0));
         double spiderDamage = Math.max(0.0,
                 config.getDouble("rift.spiders.attack-damage", 4.0));
-        int spawned = 0;
-        int attempts = 0;
-        int maximumAttempts = requested * 20;
         String displayName = config.getString(
                 "rift.spiders.name", "&8&lОбитатели разлома");
 
-        while (spawned < requested && attempts++ < maximumAttempts) {
-            if (session.riftHeadings.isEmpty()
-                    || session.riftSurfaceHeights.size() != session.riftHeadings.size()) {
+        List<Location> safeSpawns = new ArrayList<>();
+        for (int index = 0; index < requested; index++) {
+            Location safeSpawn = findSafeSpiderSpawn(session, safeSpawns);
+            if (safeSpawn == null) {
                 break;
             }
+            safeSpawns.add(safeSpawn);
+        }
 
-            int step = random.nextInt(session.riftHeadings.size());
-            double angle = session.riftHeadings.get(step);
-            int x = (int) Math.round(session.center.getX() + Math.cos(angle) * step);
-            int z = (int) Math.round(session.center.getZ() + Math.sin(angle) * step);
-            int feetY = session.riftSurfaceHeights.get(step) - 1;
-            if (feetY <= world.getMinHeight() || feetY + 1 >= world.getMaxHeight()) {
-                continue;
-            }
-
-            Location spawn = new Location(world, x + 0.5, feetY, z + 0.5);
-            if (!spawn.getBlock().isPassable()
-                    || !spawn.clone().add(0.0, 1.0, 0.0).getBlock().isPassable()
-                    || worldGuard.isProtected(spawn)) {
-                continue;
-            }
-
+        for (Location spawn : safeSpawns) {
             Spider spider = world.spawn(spawn, Spider.class);
             spider.setCustomName(Text.legacy(displayName));
             spider.setCustomNameVisible(true);
@@ -569,13 +554,87 @@ public final class RazlomManager {
             spider.getPersistentDataContainer().set(
                     riftSpiderKey, PersistentDataType.BYTE, (byte) 1);
             session.riftSpiders.add(spider);
-            spawned++;
         }
 
-        if (spawned < requested) {
+        if (safeSpawns.size() < requested) {
             plugin.getLogger().warning("В разломе удалось разместить только "
-                    + spawned + " из " + requested + " пауков.");
+                    + safeSpawns.size() + " из " + requested
+                    + " пауков: не хватило безопасных площадок.");
         }
+    }
+
+    /**
+     * Ищет точку на поверхности, а не внутри блока: проверяет безопасный пол,
+     * свободное место по высоте и сторонам, границы мира и WorldGuard.
+     */
+    private Location findSafeSpiderSpawn(Session session, List<Location> reserved) {
+        World world = session.center.getWorld();
+        if (session.riftHeadings.isEmpty()
+                || session.riftSurfaceHeights.size() != session.riftHeadings.size()) {
+            return null;
+        }
+
+        int maximumAttempts = Math.max(40, session.riftHeadings.size() * 2);
+        for (int attempt = 0; attempt < maximumAttempts; attempt++) {
+            int step = random.nextInt(session.riftHeadings.size());
+            double angle = session.riftHeadings.get(step);
+            int x = (int) Math.round(session.center.getX() + Math.cos(angle) * step);
+            int z = (int) Math.round(session.center.getZ() + Math.sin(angle) * step);
+            int groundY = session.riftSurfaceHeights.get(step);
+            int feetY = groundY + 1;
+            if (groundY <= world.getMinHeight() || feetY + 2 >= world.getMaxHeight()) {
+                continue;
+            }
+
+            Material ground = world.getBlockAt(x, groundY, z).getType();
+            if (!isSafeSpiderGround(ground)) {
+                continue;
+            }
+
+            Location spawn = new Location(world, x + 0.5, feetY, z + 0.5);
+            if (!world.getWorldBorder().isInside(spawn)
+                    || !hasSpiderClearance(world, x, feetY, z)
+                    || worldGuard.isProtected(spawn)
+                    || worldGuard.isProtected(new Location(world, x + 0.5, groundY, z + 0.5))) {
+                continue;
+            }
+
+            boolean tooClose = reserved.stream()
+                    .anyMatch(existing -> existing.distanceSquared(spawn) < 9.0);
+            if (tooClose) {
+                continue;
+            }
+            return spawn;
+        }
+        return null;
+    }
+
+    private boolean hasSpiderClearance(World world, int x, int feetY, int z) {
+        if (!world.getBlockAt(x, feetY, z).isPassable()
+                || !world.getBlockAt(x, feetY + 1, z).isPassable()) {
+            return false;
+        }
+
+        // Паук шире одного блока: оставляем свободное место по четырём сторонам.
+        int[][] neighbours = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] offset : neighbours) {
+            if (!world.getBlockAt(x + offset[0], feetY, z + offset[1]).isPassable()
+                    || !world.getBlockAt(x + offset[0], feetY + 1, z + offset[1]).isPassable()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isSafeSpiderGround(Material material) {
+        if (!material.isSolid() || material.name().endsWith("_LEAVES")) {
+            return false;
+        }
+        return switch (material) {
+            case WATER, LAVA, CACTUS, MAGMA_BLOCK, CAMPFIRE, SOUL_CAMPFIRE,
+                    SWEET_BERRY_BUSH, POWDER_SNOW, FIRE, SOUL_FIRE, WITHER_ROSE -> false;
+            default -> true;
+        };
     }
 
     private void beginActive(Session session) {
