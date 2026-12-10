@@ -159,6 +159,21 @@ public final class CWAirDropPlugin extends JavaPlugin {
             if (previousConfigVersion < 7) {
                 config.set("config-version", 7);
             }
+            if (previousConfigVersion < 8) {
+                double previousDefaultChance = switch (id) {
+                    case "airdrop2" -> 85.0;
+                    case "airdrop3" -> 55.0;
+                    default -> 100.0;
+                };
+                if (Math.abs(config.getDouble("auto.chance", previousDefaultChance)
+                        - previousDefaultChance) < 0.0001) {
+                    config.set("auto.chance", defaultChance(id));
+                }
+                if (Math.abs(config.getDouble("protection.radius", 30.0) - 30.0) < 0.0001) {
+                    config.set("protection.radius", 50.0);
+                }
+                config.set("config-version", 8);
+            }
 
             // Старый config.yml содержал прежний диапазон 17–29 предметов.
             // При миграции обычный аирдроп получает новый диапазон 7–13.
@@ -326,6 +341,9 @@ public final class CWAirDropPlugin extends JavaPlugin {
                         Math.max(1, razlomConfig.getInt("collapse.blocks-per-tick", 100)));
                 razlomConfig.set("config-version", 3);
             }
+            if (previousConfigVersion < 4) {
+                razlomConfig.set("config-version", 4);
+            }
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить значения по умолчанию razlom.yml: "
@@ -464,8 +482,8 @@ public final class CWAirDropPlugin extends JavaPlugin {
 
     private double defaultChance(String id) {
         return switch (id) {
-            case "airdrop2" -> 85.0;
-            case "airdrop3" -> 55.0;
+            case "airdrop2" -> 60.0;
+            case "airdrop3" -> 35.0;
             default -> 100.0;
         };
     }
