@@ -839,15 +839,32 @@ public final class RazlomManager {
                 .replace("%time%", formatTime(remaining));
         bossBar.setTitle(Text.legacy(title));
         bossBar.setProgress(Math.max(0.0, Math.min(1.0, progress)));
-        for (Player player : session.center.getWorld().getPlayers()) {
+        // BossBar is global for its viewers, not limited to the event's world.
+        // Keep every online player subscribed, including players who use /rtp,
+        // teleport to spawn, or travel to another world while the rift is active.
+        for (Player player : Bukkit.getOnlinePlayers()) {
             if (!bossBar.getPlayers().contains(player)) {
                 bossBar.addPlayer(player);
             }
         }
         for (Player player : new ArrayList<>(bossBar.getPlayers())) {
-            if (!player.isOnline() || !Objects.equals(player.getWorld(), session.center.getWorld())) {
+            if (!player.isOnline()) {
                 bossBar.removePlayer(player);
             }
+        }
+        bossBar.setVisible(true);
+    }
+
+    /**
+     * Adds a player who joins while the rift is already running.
+     * The boss bar is global and must also be visible outside the rift world.
+     */
+    public void addBossBarViewer(Player player) {
+        if (active == null || player == null || !player.isOnline()) {
+            return;
+        }
+        if (!bossBar.getPlayers().contains(player)) {
+            bossBar.addPlayer(player);
         }
         bossBar.setVisible(true);
     }
