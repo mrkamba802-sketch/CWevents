@@ -415,7 +415,7 @@ public final class AirDropListener implements Listener {
     }
 
     private void sendRestrictionMessage(Player player, String messageKey, String fallback) {
-        double radius = Math.max(1.0, manager.getConfig().getDouble("protection.radius", 30.0));
+        double radius = Math.max(1.0, manager.getConfig().getDouble("protection.radius", 50.0));
         DecimalFormat format = new DecimalFormat("0.##",
                 DecimalFormatSymbols.getInstance(Locale.US));
         String radiusText = format.format(radius);
