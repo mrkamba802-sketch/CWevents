@@ -58,6 +58,7 @@ hologram:
   countdown: "&eДо открытия: &f%seconds% сек."
   self-destruct: "&cСамоуничтожение через &f%seconds% сек.!"
 
+# Оранжевый максимально приближен стандартным BarColor.YELLOW.
 bossbar:
   title: "&6Редкий Аирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
   status:
