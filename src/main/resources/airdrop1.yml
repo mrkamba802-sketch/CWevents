@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 7
+config-version: 8
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -19,7 +19,7 @@ spawn:
   crate-material: "CRYING_OBSIDIAN"
 
 protection:
-  radius: 30.0
+  radius: 50.0
   glowing-radius: 15.0
   capture-player-radius: 10.0
   mini-event-radius: 8.0
