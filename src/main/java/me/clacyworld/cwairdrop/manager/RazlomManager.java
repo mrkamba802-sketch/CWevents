@@ -140,7 +140,8 @@ public final class RazlomManager {
         }
 
         if (search.validator == null) {
-            Location candidate = search.locationSearch.next(2);
+            // Only inspect one candidate column per tick to avoid synchronous chunk-read bursts.
+            Location candidate = search.locationSearch.next(1);
             if (candidate == null) {
                 if (search.locationSearch.isFinished()) {
                     advanceRiftCandidate(search);
@@ -158,7 +159,7 @@ public final class RazlomManager {
             return;
         }
 
-        search.validator.advance(worldGuard, 64);
+        search.validator.advance(worldGuard, 16);
         if (!search.validator.isFinished()) {
             return;
         }
@@ -295,7 +296,10 @@ public final class RazlomManager {
         initializeRiftGeometry(session);
 
         int blocksPerTick = Math.max(1,
-                Math.min(120, config.getInt("rift.blocks-per-tick", 100)));
+                Math.min(40, config.getInt("rift.blocks-per-tick", 20)));
+        double tickBudgetMillis = Math.max(0.5,
+                Math.min(4.0, config.getDouble("rift.tick-budget-ms", 1.5)));
+        long tickBudgetNanos = (long) (tickBudgetMillis * 1_000_000.0);
         session.generationTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.GENERATING) {
                 cancel(session.generationTask);
@@ -313,7 +317,14 @@ public final class RazlomManager {
             }
 
             if (!session.generationQueueReady) {
-                prepareGenerationQueueBatch(session, 1200);
+                prepareGenerationQueueBatch(session, 300);
+                return;
+            }
+
+            if (session.chunkLoadFailed) {
+                cancel(session.generationTask);
+                finish(session);
+                broadcast("messages.start-failed", "");
                 return;
             }
 
@@ -330,8 +341,10 @@ public final class RazlomManager {
             }
 
             int processed = 0;
+            long workStartedAt = System.nanoTime();
             while (processed < blocksPerTick
-                    && session.generationIndex < session.generationQueue.size()) {
+                    && session.generationIndex < session.generationQueue.size()
+                    && (processed == 0 || System.nanoTime() - workStartedAt < tickBudgetNanos)) {
                 BlockPos pos = session.generationQueue.get(session.generationIndex++);
                 Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
                 Material currentType = block.getType();
@@ -424,22 +437,61 @@ public final class RazlomManager {
         }
     }
 
+    /**
+     * Paper загружает/генерирует чанк асинхронно и вызывает completion на основном
+     * потоке. Запрашиваем только один чанк одновременно, чтобы не создавать очередь
+     * тяжёлой генерации и не блокировать тик вызовом getChunkAt().
+     */
     private void loadGenerationChunksBatch(Session session, int chunksPerTick) {
-        int loaded = 0;
-        while (loaded < Math.max(1, chunksPerTick)
-                && session.chunkLoadIndex < session.chunksToForceLoad.size()) {
-            ChunkPos pos = session.chunksToForceLoad.get(session.chunkLoadIndex++);
-            Chunk chunk = session.center.getWorld().getChunkAt(pos.x(), pos.z());
-            boolean wasForceLoaded = chunk.isForceLoaded();
-            session.chunks.put(chunkKey(pos.x(), pos.z()),
-                    new ChunkState(chunk, wasForceLoaded));
-            if (!wasForceLoaded) {
-                chunk.setForceLoaded(true);
-            }
-            loaded++;
+        if (session.chunkLoadPending || session.chunkLoadFailed) {
+            return;
         }
         if (session.chunkLoadIndex >= session.chunksToForceLoad.size()) {
             session.chunksReady = true;
+            return;
+        }
+
+        ChunkPos pos = session.chunksToForceLoad.get(session.chunkLoadIndex++);
+        session.chunkLoadPending = true;
+        try {
+            session.center.getWorld().getChunkAtAsync(
+                    pos.x(), pos.z(), true, false
+            ).whenComplete((chunk, error) -> {
+                Runnable completion = () -> {
+                    if (active != session || session.phase != Phase.GENERATING) {
+                        return;
+                    }
+                    session.chunkLoadPending = false;
+                    if (error != null || chunk == null) {
+                        session.chunkLoadFailed = true;
+                        plugin.getLogger().warning("Не удалось асинхронно загрузить чанк разлома "
+                                + pos.x() + " " + pos.z() + ": "
+                                + (error == null ? "unknown error" : error.getMessage()));
+                        return;
+                    }
+
+                    boolean wasForceLoaded = chunk.isForceLoaded();
+                    session.chunks.put(chunkKey(pos.x(), pos.z()),
+                            new ChunkState(chunk, wasForceLoaded));
+                    if (!wasForceLoaded) {
+                        chunk.setForceLoaded(true);
+                    }
+                    if (session.chunkLoadIndex >= session.chunksToForceLoad.size()) {
+                        session.chunksReady = true;
+                    }
+                };
+
+                if (Bukkit.isPrimaryThread()) {
+                    completion.run();
+                } else {
+                    Bukkit.getScheduler().runTask(plugin, completion);
+                }
+            });
+        } catch (RuntimeException exception) {
+            session.chunkLoadPending = false;
+            session.chunkLoadFailed = true;
+            plugin.getLogger().warning("Не удалось запросить чанк разлома "
+                    + pos.x() + " " + pos.z() + ": " + exception.getMessage());
         }
     }
 
@@ -515,7 +567,6 @@ public final class RazlomManager {
     }
 
     private void spawnRiftSpiders(Session session) {
-        World world = session.center.getWorld();
         int minimumSpiders = Math.max(1, config.getInt("rift.spiders.min-count", 2));
         int maximumSpiders = Math.max(minimumSpiders,
                 config.getInt("rift.spiders.max-count", 5));
@@ -527,38 +578,63 @@ public final class RazlomManager {
         String displayName = config.getString(
                 "rift.spiders.name", "&8&lОбитатели разлома");
 
-        List<Location> safeSpawns = new ArrayList<>();
-        for (int index = 0; index < requested; index++) {
-            Location safeSpawn = findSafeSpiderSpawn(session, safeSpawns);
-            if (safeSpawn == null) {
-                break;
+        SpiderSpawnSearch search = new SpiderSpawnSearch(
+                requested, Math.max(40, session.riftHeadings.size() * 2),
+                spiderHealth, spiderDamage, displayName);
+        session.spiderSpawnTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (active != session || session.phase != Phase.ACTIVE) {
+                cancel(session.spiderSpawnTask);
+                session.spiderSpawnTask = null;
+                return;
             }
-            safeSpawns.add(safeSpawn);
-        }
 
-        for (Location spawn : safeSpawns) {
+            // Ограничиваем поиск пятью кандидатами за тик: чтение поверхности,
+            // проверка свободного пространства и запросы WorldGuard распределены.
+            int checks = 0;
+            while (checks < 5 && search.attempts < search.maximumAttempts
+                    && search.safeSpawns.size() < search.requested) {
+                search.attempts++;
+                Location safeSpawn = findSafeSpiderSpawn(session, search.safeSpawns);
+                if (safeSpawn != null) {
+                    search.safeSpawns.add(safeSpawn);
+                }
+                checks++;
+            }
+
+            if (search.safeSpawns.size() >= search.requested
+                    || search.attempts >= search.maximumAttempts) {
+                cancel(session.spiderSpawnTask);
+                session.spiderSpawnTask = null;
+                spawnRiftSpiderEntities(session, search);
+            }
+        }, 1L, 1L);
+    }
+
+    private void spawnRiftSpiderEntities(Session session, SpiderSpawnSearch search) {
+        World world = session.center.getWorld();
+        for (Location spawn : search.safeSpawns) {
             Spider spider = world.spawn(spawn, Spider.class);
-            spider.setCustomName(Text.legacy(displayName));
+            spider.setCustomName(Text.legacy(search.displayName));
             spider.setCustomNameVisible(true);
             spider.setPersistent(true);
             spider.setRemoveWhenFarAway(false);
             AttributeInstance maxHealth = spider.getAttribute(Attribute.MAX_HEALTH);
             if (maxHealth != null) {
-                maxHealth.setBaseValue(spiderHealth);
+                maxHealth.setBaseValue(search.spiderHealth);
             }
-            spider.setHealth(spiderHealth);
+            spider.setHealth(search.spiderHealth);
             AttributeInstance attackDamage = spider.getAttribute(Attribute.ATTACK_DAMAGE);
             if (attackDamage != null) {
-                attackDamage.setBaseValue(spiderDamage);
+                attackDamage.setBaseValue(search.spiderDamage);
             }
             spider.getPersistentDataContainer().set(
                     riftSpiderKey, PersistentDataType.BYTE, (byte) 1);
             session.riftSpiders.add(spider);
         }
 
-        if (safeSpawns.size() < requested) {
+        if (search.safeSpawns.size() < search.requested) {
             plugin.getLogger().warning("В разломе удалось разместить только "
-                    + safeSpawns.size() + " из " + requested
+                    + search.safeSpawns.size() + " из " + search.requested
                     + " пауков: не хватило безопасных площадок.");
         }
     }
@@ -574,9 +650,7 @@ public final class RazlomManager {
             return null;
         }
 
-        int maximumAttempts = Math.max(40, session.riftHeadings.size() * 2);
-        for (int attempt = 0; attempt < maximumAttempts; attempt++) {
-            int step = random.nextInt(session.riftHeadings.size());
+        int step = random.nextInt(session.riftHeadings.size());
             double angle = session.riftHeadings.get(step);
             double side = random.nextBoolean() ? 1.0 : -1.0;
             double offset = session.geometryTopWidth / 2.0 + 1.5;
@@ -609,7 +683,7 @@ public final class RazlomManager {
             boolean tooClose = reserved.stream()
                     .anyMatch(existing -> existing.distanceSquared(spawn) < 9.0);
             if (tooClose) {
-                continue;
+                return null;
             }
             return spawn;
         }
@@ -695,7 +769,10 @@ public final class RazlomManager {
         updateBossBar(session);
 
         int blocksPerTick = Math.max(1,
-                Math.min(120, config.getInt("collapse.blocks-per-tick", 100)));
+                Math.min(40, config.getInt("collapse.blocks-per-tick", 20)));
+        double tickBudgetMillis = Math.max(0.5,
+                Math.min(4.0, config.getDouble("collapse.tick-budget-ms", 1.5)));
+        long tickBudgetNanos = (long) (tickBudgetMillis * 1_000_000.0);
         session.collapseTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.COLLAPSING) {
                 cancel(session.collapseTask);
@@ -703,7 +780,7 @@ public final class RazlomManager {
             }
 
             if (!session.collapseQueueReady) {
-                buildCollapseQueueBatch(session, 1200);
+                buildCollapseQueueBatch(session, 300);
                 if (!session.collapseQueueReady) {
                     return;
                 }
@@ -711,8 +788,10 @@ public final class RazlomManager {
 
             session.collapseTicks++;
             int processed = 0;
+            long workStartedAt = System.nanoTime();
             while (processed < blocksPerTick
-                    && session.collapseBlockIndex < session.collapseQueue.size()) {
+                    && session.collapseBlockIndex < session.collapseQueue.size()
+                    && (processed == 0 || System.nanoTime() - workStartedAt < tickBudgetNanos)) {
                 BlockPos pos = session.collapseQueue.get(session.collapseBlockIndex++);
                 Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
                 if (block.getType() != Material.BEDROCK) {
@@ -771,6 +850,8 @@ public final class RazlomManager {
         cancel(session.generationTask);
         cancel(session.activeTask);
         cancel(session.collapseTask);
+        cancel(session.spiderSpawnTask);
+        session.spiderSpawnTask = null;
         for (Location ore : new ArrayList<>(session.unstableOres)) {
             session.unstableOres.remove(ore);
         }
@@ -1266,6 +1347,26 @@ public final class RazlomManager {
     private record RiftCandidate(Location center, List<Double> headings) {
     }
 
+    private static final class SpiderSpawnSearch {
+        private final int requested;
+        private final int maximumAttempts;
+        private final double spiderHealth;
+        private final double spiderDamage;
+        private final String displayName;
+        private final List<Location> safeSpawns = new ArrayList<>();
+        private int attempts;
+
+        private SpiderSpawnSearch(int requested, int maximumAttempts,
+                                  double spiderHealth, double spiderDamage,
+                                  String displayName) {
+            this.requested = requested;
+            this.maximumAttempts = maximumAttempts;
+            this.spiderHealth = spiderHealth;
+            this.spiderDamage = spiderDamage;
+            this.displayName = displayName;
+        }
+    }
+
     private record ChunkState(Chunk chunk, boolean wasForceLoaded) {
     }
 
@@ -1281,6 +1382,9 @@ public final class RazlomManager {
         private BukkitTask generationTask;
         private BukkitTask activeTask;
         private BukkitTask collapseTask;
+        private BukkitTask spiderSpawnTask;
+        private boolean chunkLoadPending;
+        private boolean chunkLoadFailed;
         private final NavigableMap<Integer, List<BlockPos>> layers = new TreeMap<>();
         private final List<Integer> riftSurfaceHeights = new ArrayList<>();
         private final List<Spider> riftSpiders = new ArrayList<>();
