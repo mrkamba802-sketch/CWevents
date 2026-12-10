@@ -278,6 +278,7 @@ public final class AirDropManager {
         }
 
         if (active == session && session.ageTicks % 20 == 0) {
+            applyWeaknessAura(session);
             refreshBossBar();
             if (session.phase != Phase.LOOT && session.phase != Phase.SELF_DESTRUCT
                     && session.phase != Phase.ASCENDING) {
@@ -422,14 +423,30 @@ public final class AirDropManager {
         }
     }
 
+    private void applyWeaknessAura(AirDropSession session) {
+        double radius = Math.max(1.0, config.getDouble("protection.radius", 100.0));
+        double chance = Math.max(0.0, Math.min(100.0,
+                config.getDouble("protection.weakness-chance", 21.0)));
+        int duration = Math.max(1,
+                config.getInt("protection.weakness-duration-seconds", 6)) * 20;
+
+        for (Player player : getPlayersInRadius(session.landing, radius, false)) {
+            if (random.nextDouble(100.0) < chance) {
+                // Weakness II: amplifier 1 (уровни эффектов начинаются с нуля).
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.WEAKNESS, duration, 1, false, true, true
+                ), true);
+            }
+        }
+    }
+
     private void runMiniEvent(AirDropSession session) {
         // Во время ночного окна активный груз не запускает новые мини-ивенты.
         if (plugin.isAirdropRestTime()) {
             return;
         }
-        // Первые два мини-события — гарантированные волны защитников.
-        // После появления двух пар все оставшиеся мини-события становятся молниями.
-        if (session.guardWavesSpawned < 2) {
+        // Защитники появляются только одной волной; дальнейшие мини-события — молнии.
+        if (session.guardWavesSpawned < 1) {
             spawnGuards(session);
         } else {
             runLightningMiniEvent(session);
@@ -463,7 +480,7 @@ public final class AirDropManager {
     }
 
     private void spawnGuards(AirDropSession session) {
-        if (session.guardWavesSpawned >= 2) {
+        if (session.guardWavesSpawned >= 1) {
             return;
         }
 
@@ -476,7 +493,7 @@ public final class AirDropManager {
             }
             case "airdrop3" -> {
                 health = 50.0;
-                damage = 12.0;
+                damage = 14.0;
             }
             default -> {
                 health = 30.0;
@@ -507,14 +524,12 @@ public final class AirDropManager {
                 guard = skeleton;
             } else if ("airdrop3".equals(eventId)) {
                 Drowned drowned = session.world().spawn(spawn, Drowned.class);
-                // Первый держит трезубец в основной руке и использует дальнюю атаку.
-                // Второй держит трезубец во второй руке и остаётся ближним бойцом.
-                Material mainHand = index == 0 ? Material.TRIDENT : Material.AIR;
-                Material offHand = index == 0 ? null : Material.TRIDENT;
+                // Трезубец находится во второй руке: утопленник преследует цель
+                // и атакует вблизи, не выбирая дальний бросок трезубца.
                 equipGuard(drowned,
                         Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE,
                         Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS,
-                        mainHand, offHand, null, null);
+                        Material.AIR, Material.TRIDENT, null, null);
                 guard = drowned;
             } else {
                 Zombie zombie = session.world().spawn(spawn, Zombie.class);
@@ -547,11 +562,8 @@ public final class AirDropManager {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double radius;
             if ("airdrop3".equals(eventId)) {
-                // Первый утопленник начинает на дистанции для броска,
-                // второй появляется рядом с ящиком для ближнего боя.
-                radius = guardIndex == 0
-                        ? 7.0 + random.nextDouble() * 2.0
-                        : 2.2 + random.nextDouble() * 0.8;
+                // Оба легендарных защитника появляются рядом, чтобы сразу вступить в ближний бой.
+                radius = 2.2 + random.nextDouble() * 0.8;
             } else {
                 radius = 3.0 + random.nextDouble() * 2.0;
             }
@@ -664,7 +676,7 @@ public final class AirDropManager {
         }
 
         int fountainSeconds = Math.max(1,
-                config.getInt("event.loot-fountain-seconds", 5));
+                config.getInt("event.loot-fountain-seconds", 10));
         int intervalTicks = Math.max(1,
                 config.getInt("event.loot-burst-interval-ticks", 5));
         int bursts = Math.max(1, (fountainSeconds * 20 + intervalTicks - 1) / intervalTicks);
@@ -683,7 +695,7 @@ public final class AirDropManager {
             if (session.lootItemIndex >= session.lootItems.size()
                     || session.lootBursts >= session.lootTotalBursts) {
                 session.lootTask.cancel();
-                finish(session, true);
+                scheduleLootFinish(session);
                 return;
             }
 
@@ -691,9 +703,20 @@ public final class AirDropManager {
             session.lootBursts++;
             if (session.lootItemIndex >= session.lootItems.size()) {
                 session.lootTask.cancel();
-                finish(session, true);
+                scheduleLootFinish(session);
             }
         }, 0L, intervalTicks);
+    }
+
+    private void scheduleLootFinish(AirDropSession session) {
+        if (active != session || session.lootFinishTask != null) {
+            return;
+        }
+        int delaySeconds = Math.max(0,
+                config.getInt("event.loot-finish-delay-seconds", 3));
+        session.lootFinishTask = Bukkit.getScheduler().runTaskLater(
+                plugin, () -> finish(session, true), delaySeconds * 20L
+        );
     }
 
     /**
@@ -994,6 +1017,9 @@ public final class AirDropManager {
         if (session.lootTask != null) {
             session.lootTask.cancel();
         }
+        if (session.lootFinishTask != null) {
+            session.lootFinishTask.cancel();
+        }
 
         removeEntity(session.crateStand);
         removeEntity(session.hologramTitle);
@@ -1097,6 +1123,7 @@ public final class AirDropManager {
         private TextDisplay hologramTimer;
         private FallingBlock movingBarrel;
         private BukkitTask lootTask;
+        private BukkitTask lootFinishTask;
         private List<ItemStack> lootItems = List.of();
         private int lootItemIndex;
         private int lootTotalBursts;
