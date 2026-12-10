@@ -859,7 +859,12 @@ public final class RazlomManager {
             return false;
         }
         double radius = Math.max(1.0, config.getDouble("quarantine.radius", 125.0));
-        return location.distanceSquared(active.center) <= radius * radius;
+        // Карантин — вертикальный цилиндр: глубина и высота игрока не уменьшают
+        // горизонтальный радиус. Иначе подземные игроки могли обходить запреты,
+        // находясь ближе 125 блоков по X/Z, но далеко по оси Y.
+        double dx = location.getX() - active.center.getX();
+        double dz = location.getZ() - active.center.getZ();
+        return dx * dx + dz * dz <= radius * radius;
     }
 
     public boolean isProtectedPlayerAction(Player player, Location location) {
