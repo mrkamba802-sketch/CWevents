@@ -652,9 +652,9 @@ public final class AirDropManager {
         broadcastSimple("messages.opened");
 
         int minimumItems = Math.max(1,
-                config.getInt("loot.min-items-per-airdrop", 17));
+                config.getInt("loot.min-items-per-airdrop", 6));
         int maximumItems = Math.max(minimumItems,
-                config.getInt("loot.max-items-per-airdrop", 29));
+                config.getInt("loot.max-items-per-airdrop", 15));
         session.lootItems = lootTable.rollAirdropLoot(minimumItems, maximumItems);
 
         if (session.lootItems.isEmpty()) {
@@ -714,7 +714,7 @@ public final class AirDropManager {
             // Каждая награда получает своё направление и случайную дальность до 10 блоков.
             double angle = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
             double distance = ThreadLocalRandom.current().nextDouble(0.75, 10.0);
-            double horizontalSpeed = distance / 16.5;
+            double horizontalSpeed = distance / 17.0;
             item.setVelocity(new Vector(
                     Math.cos(angle) * horizontalSpeed,
                     0.42,
