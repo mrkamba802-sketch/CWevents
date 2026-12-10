@@ -882,7 +882,7 @@ public final class AirDropManager {
                 || !Objects.equals(location.getWorld(), session.landing.getWorld())) {
             return false;
         }
-        double radius = Math.max(1.0, config.getDouble("protection.radius", 30.0));
+        double radius = Math.max(1.0, config.getDouble("protection.radius", 50.0));
         return location.distanceSquared(session.landing) <= radius * radius;
     }
 
