@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 9
+config-version: 10
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -20,7 +20,9 @@ spawn:
 
 protection:
   # Горизонтальный радиус по X/Z; ограничения действуют на любой высоте и глубине.
-  radius: 50.0
+  radius: 100.0
+  weakness-chance: 21.0
+  weakness-duration-seconds: 6
   glowing-radius: 15.0
   capture-player-radius: 10.0
   mini-event-radius: 8.0
@@ -49,7 +51,8 @@ event:
   self-destruct-countdown-seconds: 10
   ascent-height: 25.0
   ascent-seconds: 3
-  loot-fountain-seconds: 5
+  loot-fountain-seconds: 10
+  loot-finish-delay-seconds: 3
   loot-burst-interval-ticks: 5
 
 hologram:
