@@ -19,6 +19,7 @@ spawn:
   crate-material: "CRYING_OBSIDIAN"
 
 protection:
+  # Горизонтальный радиус по X/Z; ограничения действуют на любой высоте и глубине.
   radius: 50.0
   glowing-radius: 15.0
   capture-player-radius: 10.0
