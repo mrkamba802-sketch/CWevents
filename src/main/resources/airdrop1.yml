@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 8
+config-version: 9
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -73,8 +73,8 @@ mini-events:
   guard-name: "&cОхранник груза"
 
 loot:
-  min-items-per-airdrop: 7
-  max-items-per-airdrop: 13
+  min-items-per-airdrop: 6
+  max-items-per-airdrop: 15
   default-chance: 1.0
   gui:
     title: "&8Лут: &aОбычный Аирдроп"
