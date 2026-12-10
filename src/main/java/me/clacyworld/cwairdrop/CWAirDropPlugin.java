@@ -256,6 +256,55 @@ public final class CWAirDropPlugin extends JavaPlugin {
                     ));
                 }
             }
+
+            if (previousConfigVersion < 9) {
+                // Единый случайный диапазон наград: от 6 до 15 стеков.
+                // Пользовательские диапазоны, отличающиеся от прежних стандартов, сохраняются.
+                int previousMinimum = switch (id) {
+                    case "airdrop2" -> 8;
+                    case "airdrop3" -> 6;
+                    default -> 7;
+                };
+                int previousMaximum = switch (id) {
+                    case "airdrop2" -> 12;
+                    case "airdrop3" -> 11;
+                    default -> 13;
+                };
+                if (config.getInt("loot.min-items-per-airdrop", previousMinimum) == previousMinimum
+                        && config.getInt("loot.max-items-per-airdrop", previousMaximum) == previousMaximum) {
+                    config.set("loot.min-items-per-airdrop", 6);
+                    config.set("loot.max-items-per-airdrop", 15);
+                }
+
+                if (id.equals("airdrop3")) {
+                    String oldLegendaryName = "&cЛегендарный Аирдроп";
+                    String newLegendaryName = "&dЛегендарный Аирдроп";
+                    if (oldLegendaryName.equals(config.getString("event.display-name"))) {
+                        config.set("event.display-name", newLegendaryName);
+                    }
+                    if (oldLegendaryName.equals(config.getString("hologram.title"))) {
+                        config.set("hologram.title", newLegendaryName);
+                    }
+                    String oldBossBarTitle = oldLegendaryName
+                            + " &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%";
+                    if (oldBossBarTitle.equals(config.getString("bossbar.title"))) {
+                        config.set("bossbar.title", oldBossBarTitle.replace(oldLegendaryName, newLegendaryName));
+                    }
+                    String oldLootTitle = "&8Лут: " + oldLegendaryName;
+                    if (oldLootTitle.equals(config.getString("loot.gui.title"))) {
+                        config.set("loot.gui.title", "&8Лут: " + newLegendaryName);
+                    }
+                    List<String> help = config.getStringList("messages.help");
+                    if (help.contains(oldLegendaryName + " &7— ценные награды")) {
+                        config.set("messages.help", help.stream()
+                                .map(line -> line.equals(oldLegendaryName + " &7— ценные награды")
+                                        ? newLegendaryName + " &7— ценные награды" : line)
+                                .toList());
+                    }
+                }
+                config.set("config-version", 9);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
