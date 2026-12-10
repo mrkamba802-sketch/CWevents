@@ -305,6 +305,17 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 config.set("config-version", 9);
             }
 
+            if (previousConfigVersion < 10) {
+                // Обновляем только прежние стандартные значения, сохраняя ручные настройки.
+                if (Math.abs(config.getDouble("protection.radius", 50.0) - 50.0) < 0.0001) {
+                    config.set("protection.radius", 100.0);
+                }
+                if (config.getInt("event.loot-fountain-seconds", 5) == 5) {
+                    config.set("event.loot-fountain-seconds", 10);
+                }
+                config.set("config-version", 10);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
