@@ -58,7 +58,8 @@ public final class RazlomListener implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent event) {
         if (manager.isProtectedPlayerAction(event.getPlayer(), event.getPlayer().getLocation())) {
             event.setCancelled(true);
-            warn(event.getPlayer());
+            warn(event.getPlayer(), "commands",
+                    "&fВ радиусе &a(%radius% блоков) &fкоманды запрещены.");
         }
     }
 
@@ -68,7 +69,8 @@ public final class RazlomListener implements Listener {
                 || manager.isProtectedPlayerAction(event.getPlayer(),
                 event.getBlockPlaced().getLocation())) {
             event.setCancelled(true);
-            warn(event.getPlayer());
+            warn(event.getPlayer(), "blocks",
+                    "&fВ радиусе &a(%radius% блоков) &fустановка блоков запрещена.");
         }
     }
 
@@ -84,7 +86,8 @@ public final class RazlomListener implements Listener {
         if (manager.isProtectedPlayerAction(event.getPlayer(), event.getPlayer().getLocation())
                 || manager.isProtectedPlayerAction(event.getPlayer(), destination)) {
             event.setCancelled(true);
-            warn(event.getPlayer());
+            warn(event.getPlayer(), "liquids",
+                    "&fВ радиусе &a(%radius% блоков) &fразлив воды и лавы запрещён.");
         }
     }
 
@@ -107,9 +110,14 @@ public final class RazlomListener implements Listener {
         if (item == null) {
             return;
         }
-        if (item.getType() == Material.TRIDENT || item.getType() == Material.FIREWORK_ROCKET) {
+        if (item.getType() == Material.TRIDENT) {
             event.setCancelled(true);
-            warn(player);
+            warn(player, "tridents",
+                    "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
+        } else if (item.getType() == Material.FIREWORK_ROCKET) {
+            event.setCancelled(true);
+            warn(player, "fireworks",
+                    "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
         }
     }
 
@@ -119,7 +127,8 @@ public final class RazlomListener implements Listener {
                 && trident.getShooter() instanceof Player player
                 && manager.isProtectedPlayerAction(player, player.getLocation())) {
             event.setCancelled(true);
-            warn(player);
+            warn(player, "tridents",
+                    "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
             return;
         }
 
@@ -128,7 +137,8 @@ public final class RazlomListener implements Listener {
                 && firework.getShooter() instanceof Player player
                 && manager.isProtectedPlayerAction(player, player.getLocation())) {
             event.setCancelled(true);
-            warn(player);
+            warn(player, "fireworks",
+                    "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
         }
     }
 
@@ -138,7 +148,8 @@ public final class RazlomListener implements Listener {
                 && event.getEntity() instanceof Player player
                 && manager.isProtectedPlayerAction(player, player.getLocation())) {
             event.setCancelled(true);
-            warn(player);
+            warn(player, "fireworks",
+                    "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
         }
     }
 
@@ -147,7 +158,8 @@ public final class RazlomListener implements Listener {
         if (event.getEntity() instanceof Player player && event.isGliding()
                 && manager.isProtectedPlayerAction(player, player.getLocation())) {
             event.setCancelled(true);
-            warn(player);
+            warn(player, "elytra",
+                    "&fВ радиусе &a(%radius% блоков) &fэлитры запрещены.");
         }
     }
 
@@ -157,31 +169,24 @@ public final class RazlomListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        boolean wasInside = manager.isProtectedPlayerAction(player, event.getFrom());
         boolean isInside = manager.isProtectedPlayerAction(player, event.getTo());
-
-        if (!wasInside && isInside) {
-            warn(player);
-        }
         if (isInside && player.isGliding()) {
             player.setGliding(false);
-            warn(player);
+            warn(player, "elytra",
+                    "&fВ радиусе &a(%radius% блоков) &fэлитры запрещены.");
         }
     }
 
-    private void warn(Player player) {
+    private void warn(Player player, String messageKey, String fallback) {
         double radius = Math.max(1.0, manager.getConfig().getDouble("quarantine.radius", 125.0));
         String prefix = manager.getConfig().getString("messages.prefix", "");
-        String message = manager.getConfig().getString("quarantine.chat-message",
-                manager.getConfig().getString("messages.quarantine-chat",
-                        "&fВ зоне разлома &a(%radius% блоков) &cзапрещены команды, блоки, трезубцы, элитры и фейерверки!"));
-        String actionbar = manager.getConfig().getString("quarantine.actionbar-message",
-                "&cРазлом: команды, строительство, трезубцы, элитры и фейерверки запрещены!");
+        String message = manager.getConfig().getString(
+                "quarantine.messages." + messageKey, fallback);
         String radiusText = new DecimalFormat("0.##",
                 DecimalFormatSymbols.getInstance(Locale.US)).format(radius);
         message = message.replace("%radius%", radiusText);
         player.sendMessage(Text.component(prefix + message));
-        player.sendActionBar(Text.component(actionbar));
+        player.sendActionBar(Text.component(message));
     }
 
 }
