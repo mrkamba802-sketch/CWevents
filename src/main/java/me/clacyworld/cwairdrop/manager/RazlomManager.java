@@ -588,7 +588,7 @@ public final class RazlomManager {
                 return;
             }
 
-            // Ограничиваем поиск пятью кандидатами за тик: чтение поверхности,
+            // Проверяем только одну площадку за тик: чтение поверхности,
             // проверка свободного пространства и запросы WorldGuard распределены.
             int checks = 0;
             while (checks < 1 && search.attempts < search.maximumAttempts
