@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 8
+config-version: 9
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -39,7 +39,7 @@ protection:
 
 
 event:
-  display-name: "&cЛегендарный Аирдроп"
+  display-name: "&dЛегендарный Аирдроп"
   description: "Легендарный аирдроп — самый ценный лут"
   lifetime-seconds: 2700
   capture-seconds: 180
@@ -53,14 +53,14 @@ event:
   loot-burst-interval-ticks: 5
 
 hologram:
-  title: "&cЛегендарный Аирдроп"
+  title: "&dЛегендарный Аирдроп"
   waiting: "&7Ожидание игроков рядом..."
   countdown: "&eДо открытия: &f%seconds% сек."
   self-destruct: "&cСамоуничтожение через &f%seconds% сек.!"
 
 # Светло-красный цвет BossBar задаётся через BarColor.PINK.
 bossbar:
-  title: "&cЛегендарный Аирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
+  title: "&dЛегендарный Аирдроп &8| &f%status% &8| &eX: %x% Y: %y% Z: %z% &8| &f%time%"
   status:
     descent: "Падение груза"
     capture: "Захват"
@@ -74,10 +74,10 @@ mini-events:
 
 loot:
   min-items-per-airdrop: 6
-  max-items-per-airdrop: 11
+  max-items-per-airdrop: 15
   default-chance: 1.0
   gui:
-    title: "&8Лут: &cЛегендарный Аирдроп"
+    title: "&8Лут: &dЛегендарный Аирдроп"
     chance-step: 1.0
     previous-button-name: "&eПредыдущая страница"
     previous-button-lore: "&7Перейти назад"
@@ -189,7 +189,7 @@ messages:
     - "&c&lCW-AirDrop &7— мировые события"
     - "&aОбычный Аирдроп &7— стандартные награды"
     - "&6Редкий Аирдроп &7— улучшенный лут"
-    - "&cЛегендарный Аирдроп &7— ценные награды"
+    - "&dЛегендарный Аирдроп &7— ценные награды"
     - "&e/cwairdrop start <airdrop1|airdrop2|airdrop3|razlom> &7— запуск"
     - "&e/cwairdrop tp <название> &7— телепортация к событию"
     - "&e/cwairdrop create <шанс> <название> &7— добавить предмет из руки"
