@@ -2,16 +2,19 @@ package me.clacyworld.cwairdrop.event;
 
 import me.clacyworld.cwairdrop.manager.RazlomManager;
 import me.clacyworld.cwairdrop.util.Text;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
@@ -25,15 +28,23 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 public final class RazlomListener implements Listener {
 
+    private final JavaPlugin plugin;
     private final RazlomManager manager;
+    private final Set<Trident> monitoredTridents = new HashSet<>();
+    private BukkitTask tridentMonitorTask;
 
     public RazlomListener(JavaPlugin plugin, RazlomManager manager) {
+        this.plugin = plugin;
         this.manager = manager;
     }
 
@@ -92,6 +103,18 @@ public final class RazlomListener implements Listener {
     }
 
     /**
+     * Не позволяет воде или лаве, размещённой снаружи, затекать внутрь карантина
+     * (и не даёт уже находящейся в зоне жидкости растекаться наружу).
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onLiquidFlow(BlockFromToEvent event) {
+        if (manager.isInsideQuarantine(event.getBlock().getLocation())
+                || manager.isInsideQuarantine(event.getToBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
      * Правая кнопка с трезубцем блокируется целиком: это не даёт обойти запрет
      * на бросок или активацию «Тягуна» через разные варианты управления.
      */
@@ -124,12 +147,16 @@ public final class RazlomListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
         if (event.getEntity() instanceof Trident trident
-                && trident.getShooter() instanceof Player player
-                && manager.isProtectedPlayerAction(player, player.getLocation())) {
-            event.setCancelled(true);
-            warn(player, "tridents",
-                    "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
-            return;
+                && trident.getShooter() instanceof Player player) {
+            if (manager.isProtectedPlayerAction(player, player.getLocation())) {
+                event.setCancelled(true);
+                warn(player, "tridents",
+                        "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
+                return;
+            }
+            if (!manager.hasQuarantineBypass(player)) {
+                monitorTrident(trident);
+            }
         }
 
         // Фейерверк, запущенный рукой/арбалетом в карантинной зоне.
@@ -139,6 +166,71 @@ public final class RazlomListener implements Listener {
             event.setCancelled(true);
             warn(player, "fireworks",
                     "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onTridentDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Trident trident)
+                || !(trident.getShooter() instanceof Player player)
+                || manager.hasQuarantineBypass(player)) {
+            return;
+        }
+        if (manager.isInsideQuarantine(trident.getLocation())
+                || manager.isInsideQuarantine(event.getEntity().getLocation())) {
+            event.setCancelled(true);
+            trident.remove();
+            warn(player, "tridents",
+                    "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
+        }
+    }
+
+    private void monitorTrident(Trident trident) {
+        monitoredTridents.add(trident);
+        if (tridentMonitorTask == null) {
+            tridentMonitorTask = Bukkit.getScheduler().runTaskTimer(
+                    plugin, this::tickMonitoredTridents, 1L, 1L);
+        }
+    }
+
+    private void tickMonitoredTridents() {
+        if (!manager.hasActiveEvent()) {
+            monitoredTridents.clear();
+            tridentMonitorTask.cancel();
+            tridentMonitorTask = null;
+            return;
+        }
+
+        Iterator<Trident> iterator = monitoredTridents.iterator();
+        while (iterator.hasNext()) {
+            Trident trident = iterator.next();
+            if (trident == null || !trident.isValid() || trident.isDead()) {
+                iterator.remove();
+                continue;
+            }
+
+            if (!(trident.getShooter() instanceof Player player)) {
+                iterator.remove();
+                continue;
+            }
+            if (manager.hasQuarantineBypass(player)) {
+                iterator.remove();
+                continue;
+            }
+
+            if (manager.isInsideQuarantine(trident.getLocation())) {
+                trident.remove();
+                if (player.isOnline()) {
+                    warn(player, "tridents",
+                            "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.");
+                }
+                iterator.remove();
+            }
+        }
+
+        if (monitoredTridents.isEmpty() && tridentMonitorTask != null) {
+            tridentMonitorTask.cancel();
+            tridentMonitorTask = null;
         }
     }
 
