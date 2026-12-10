@@ -1,12 +1,15 @@
 package me.clacyworld.cwairdrop.util;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 
 /**
  * Общий поиск безопасной поверхности исключительно в переданном мире.
@@ -46,6 +49,7 @@ public final class WorldEventLocationFinder {
         private int randomAttempts;
         private int fallbackIndex;
         private boolean finished;
+        private boolean asyncPending;
 
         private Search(World world, WorldGuardHook worldGuard,
                        double centerX, double centerZ, double radius, int attempts) {
@@ -70,34 +74,91 @@ public final class WorldEventLocationFinder {
 
             int budget = Math.max(1, checksPerCall);
             while (budget-- > 0) {
-                int x;
-                int z;
-                if (randomAttempts < maximumRandomAttempts) {
-                    randomAttempts++;
-                    double angle = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
-                    double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * radius;
-                    x = (int) Math.floor(centerX + Math.cos(angle) * distance);
-                    z = (int) Math.floor(centerZ + Math.sin(angle) * distance);
-                } else if (fallbackIndex < fallbackColumns.size()) {
-                    Column column = fallbackColumns.get(fallbackIndex++);
-                    x = column.x();
-                    z = column.z();
-                } else {
-                    finished = true;
+                Column column = nextColumn();
+                if (column == null) {
                     return null;
                 }
 
-                Location safe = validateColumn(world, worldGuard, x, z);
+                Location safe = validateColumn(world, worldGuard, column.x(), column.z());
+                updateFinishedIfExhausted();
                 if (safe != null) {
                     return safe;
                 }
             }
+            return null;
+        }
 
+        /**
+         * Асинхронно подготавливает чанк-кандидат через Paper, а проверку блоков
+         * и WorldGuard выполняет на основном потоке. За один поиск одновременно
+         * загружается только один чанк.
+         */
+        public void nextAsync(Plugin plugin, Consumer<Location> callback) {
+            if (callback == null || finished || asyncPending) {
+                return;
+            }
+
+            Column column = nextColumn();
+            if (column == null) {
+                callback.accept(null);
+                return;
+            }
+
+            asyncPending = true;
+            try {
+                world.getChunkAtAsync(column.x() >> 4, column.z() >> 4, true, false)
+                        .whenComplete((chunk, error) -> {
+                            Runnable completion = () -> {
+                                asyncPending = false;
+                                Location safe = error == null && chunk != null
+                                        ? validateColumn(world, worldGuard, column.x(), column.z())
+                                        : null;
+                                updateFinishedIfExhausted();
+                                callback.accept(safe);
+                            };
+
+                            if (Bukkit.isPrimaryThread()) {
+                                completion.run();
+                            } else if (plugin.isEnabled()) {
+                                Bukkit.getScheduler().runTask(plugin, completion);
+                            } else {
+                                asyncPending = false;
+                            }
+                        });
+            } catch (RuntimeException exception) {
+                asyncPending = false;
+                updateFinishedIfExhausted();
+                callback.accept(null);
+            }
+        }
+
+        private Column nextColumn() {
+            if (finished) {
+                return null;
+            }
+            if (randomAttempts < maximumRandomAttempts) {
+                randomAttempts++;
+                double angle = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
+                double distance = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * radius;
+                int x = (int) Math.floor(centerX + Math.cos(angle) * distance);
+                int z = (int) Math.floor(centerZ + Math.sin(angle) * distance);
+                return new Column(x, z);
+            }
+            if (fallbackIndex < fallbackColumns.size()) {
+                Column column = fallbackColumns.get(fallbackIndex++);
+                return column;
+            }
+
+            finished = true;
+            return null;
+        }
+
+        private void updateFinishedIfExhausted() {
             if (randomAttempts >= maximumRandomAttempts
-                    && fallbackIndex >= fallbackColumns.size()) {
+                    && fallbackIndex >= fallbackColumns.size()
+                    && !asyncPending) {
                 finished = true;
             }
-            return null;
         }
 
         public boolean isFinished() {
