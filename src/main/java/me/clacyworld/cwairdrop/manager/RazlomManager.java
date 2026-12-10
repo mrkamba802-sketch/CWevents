@@ -578,8 +578,9 @@ public final class RazlomManager {
         String displayName = config.getString(
                 "rift.spiders.name", "&8&lОбитатели разлома");
 
+        int attemptsPerSpider = Math.max(40, session.riftHeadings.size() * 2);
         SpiderSpawnSearch search = new SpiderSpawnSearch(
-                requested, Math.max(40, session.riftHeadings.size() * 2),
+                requested, requested * attemptsPerSpider,
                 spiderHealth, spiderDamage, displayName);
         session.spiderSpawnTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (active != session || session.phase != Phase.ACTIVE) {
