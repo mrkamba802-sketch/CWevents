@@ -1358,8 +1358,10 @@ public final class RazlomManager {
                 }
 
                 if (nextCheckY <= currentClearanceTopY) {
-                    if (worldGuard.isProtected(
-                            new Location(world, currentBlockX, nextCheckY, currentBlockZ))) {
+                    Location checkLocation = new Location(
+                            world, currentBlockX, nextCheckY, currentBlockZ);
+                    if (worldGuard.isProtected(checkLocation)
+                            || claimProtection.isInsideWeelsBlockPrivate(checkLocation)) {
                         valid = false;
                         finished = true;
                         return;
@@ -1373,8 +1375,10 @@ public final class RazlomManager {
                 }
 
                 if (lastCheckedY != currentClearanceTopY) {
-                    if (worldGuard.isProtected(
-                            new Location(world, currentBlockX, currentClearanceTopY, currentBlockZ))) {
+                    Location topCheckLocation = new Location(
+                            world, currentBlockX, currentClearanceTopY, currentBlockZ);
+                    if (worldGuard.isProtected(topCheckLocation)
+                            || claimProtection.isInsideWeelsBlockPrivate(topCheckLocation)) {
                         valid = false;
                         finished = true;
                         return;
