@@ -920,7 +920,7 @@ public final class RazlomManager {
         } else {
             remaining = 0;
             titleTemplate = config.getString("bossbar.title",
-                    "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &eОткрывается...");
+                    "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fОткрывается...");
             progress = 1.0;
         }
 
