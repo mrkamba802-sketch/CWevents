@@ -80,7 +80,12 @@ public final class Text {
      * color codes (&3 and &b), so legacy BossBar titles never contain hex sequences.
      */
     public static String legacy(String text) {
-        return SECTION.serialize(component(expandClassicBlueGradient(text == null ? "" : text)));
+        String input = text == null ? "" : text;
+        if (CLASSIC_BLUE_GRADIENT.matcher(input).find()) {
+            // Для BossBar отдаём только стандартные §-коды без hex/§x.
+            return expandClassicBlueGradient(input).replace('&', '§');
+        }
+        return SECTION.serialize(component(input));
     }
 
     private static String expandClassicBlueGradient(String input) {
