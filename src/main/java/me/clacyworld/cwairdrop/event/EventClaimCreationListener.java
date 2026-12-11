@@ -6,6 +6,7 @@ import me.clacyworld.cwairdrop.util.ClaimProtectionHook;
 import me.clacyworld.cwairdrop.util.Text;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -42,14 +43,17 @@ public final class EventClaimCreationListener implements Listener {
     private static final Pattern PROTECTION_STONE_TYPE =
             Pattern.compile("(?im)^\\s*type\\s*=\\s*[\"']([^\"']+)[\"']");
 
+    private final JavaPlugin plugin;
     private final Collection<AirDropManager> airdropManagers;
     private final RazlomManager razlomManager;
     private final ClaimProtectionHook claimProtection;
     private final Set<Material> protectionStoneMaterials = new HashSet<>();
 
-    public EventClaimCreationListener(Collection<AirDropManager> airdropManagers,
+    public EventClaimCreationListener(JavaPlugin plugin,
+                                      Collection<AirDropManager> airdropManagers,
                                       RazlomManager razlomManager,
                                       ClaimProtectionHook claimProtection) {
+        this.plugin = plugin;
         this.airdropManagers = airdropManagers;
         this.razlomManager = razlomManager;
         this.claimProtection = claimProtection;
@@ -228,7 +232,7 @@ public final class EventClaimCreationListener implements Listener {
     }
 
     private Path getPluginsDirectory() {
-        Path dataDirectory = getDataFolder().toPath();
+        Path dataDirectory = plugin.getDataFolder().toPath();
         return dataDirectory.getParent();
     }
 
