@@ -497,6 +497,12 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 }
                 razlomConfig.set("config-version", 5);
             }
+            if (previousConfigVersion < 6) {
+                if (!razlomConfig.contains("rift.surface-clearance-blocks")) {
+                    razlomConfig.set("rift.surface-clearance-blocks", 2);
+                }
+                razlomConfig.set("config-version", 6);
+            }
 
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
