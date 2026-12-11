@@ -51,7 +51,7 @@ public final class RazlomManager {
     private final LootTable lootTable;
     private final NamespacedKey riftSpiderKey;
     private final Random random = new Random();
-    private final BossBar bossBar = Bukkit.createBossBar("", BarColor.RED, BarStyle.SOLID);
+    private final BossBar bossBar = Bukkit.createBossBar("", BarColor.BLUE, BarStyle.SOLID);
     private Session active;
     private BukkitTask startSearchTask;
     private boolean starting;
@@ -879,6 +879,18 @@ public final class RazlomManager {
         broadcast("messages.finished", "");
     }
 
+    private BarColor configuredBossBarColor() {
+        String configured = config.getString("bossbar.fill-color", "BLUE");
+        if (configured == null || configured.isBlank()) {
+            return BarColor.BLUE;
+        }
+        try {
+            return BarColor.valueOf(configured.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            return BarColor.BLUE;
+        }
+    }
+
     private void updateBossBar(Session session) {
         if (active != session) {
             return;
@@ -889,7 +901,7 @@ public final class RazlomManager {
         if (session.phase == Phase.WARNING) {
             remaining = session.warningRemaining;
             titleTemplate = config.getString("bossbar.title",
-                    "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%");
+                    "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fX: %x% Z: %z% &8| &b%time%");
             progress = session.warningRemaining / (double) Math.max(1, session.warningTotal);
         } else if (session.phase == Phase.ACTIVE) {
             remaining = session.activeRemaining;
@@ -897,13 +909,13 @@ public final class RazlomManager {
                     ? "bossbar.warning-title" : "bossbar.title";
             titleTemplate = config.getString(activeTitlePath,
                     config.getString("bossbar.title",
-                            "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%"));
+                            "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fX: %x% Z: %z% &8| &b%time%"));
             progress = session.activeRemaining / (double) Math.max(1,
                     config.getLong("lifetime-seconds", 3600L));
         } else if (session.phase == Phase.COLLAPSING) {
             remaining = Math.max(0, (session.collapseTotalTicks - session.collapseTicks) / 20);
             titleTemplate = config.getString("bossbar.warning-title",
-                    "&c&lРАЗЛОМ СХЛОПЫВАЕТСЯ &8| &fX: %x% Z: %z% &8| &e%time%");
+                    "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
             progress = 1.0 - session.collapseTicks / (double) Math.max(1, session.collapseTotalTicks);
         } else {
             remaining = 0;
@@ -914,6 +926,7 @@ public final class RazlomManager {
 
         String title = coordinates(titleTemplate, session.center)
                 .replace("%time%", formatTime(remaining));
+        bossBar.setColor(configuredBossBarColor());
         bossBar.setTitle(Text.legacy(title));
         bossBar.setProgress(Math.max(0.0, Math.min(1.0, progress)));
         // BossBar is global for its viewers, not limited to the event's world.
