@@ -4,13 +4,14 @@ import me.clacyworld.cwairdrop.command.AirDropCommand;
 import me.clacyworld.cwairdrop.event.AirDropListener;
 import me.clacyworld.cwairdrop.event.RazlomListener;
 import me.clacyworld.cwairdrop.event.RazlomOreListener;
-import me.clacyworld.cwairdrop.event.ZoneProtectionBypassListener;
+import me.clacyworld.cwairdrop.event.EventClaimCreationListener;
 import me.clacyworld.cwairdrop.loot.LootTable;
 import me.clacyworld.cwairdrop.manager.AirDropManager;
 import me.clacyworld.cwairdrop.manager.RazlomManager;
 import me.clacyworld.cwairdrop.menu.LootMenu;
 import me.clacyworld.cwairdrop.menu.LootMenuListener;
 import me.clacyworld.cwairdrop.util.WorldGuardHook;
+import me.clacyworld.cwairdrop.util.ClaimProtectionHook;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -63,6 +64,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
         loadRazlomConfig();
 
         WorldGuardHook worldGuardHook = new WorldGuardHook(this);
+        ClaimProtectionHook claimProtectionHook = new ClaimProtectionHook(this);
 
         for (String id : AIRDROP_IDS) {
             FileConfiguration config = airdropConfigs.get(id);
@@ -78,7 +80,8 @@ public final class CWAirDropPlugin extends JavaPlugin {
 
         LootTable razlomLoot = new LootTable(this, razlomConfig, "loot", this::saveRazlomConfig);
         lootTables.put("razlom", razlomLoot);
-        this.razlomManager = new RazlomManager(this, worldGuardHook, razlomConfig, razlomLoot);
+        this.razlomManager = new RazlomManager(
+                this, worldGuardHook, razlomConfig, razlomLoot, claimProtectionHook);
 
         for (String id : AIRDROP_IDS) {
             AirDropManager manager = airDropManagers.get(id);
@@ -100,10 +103,11 @@ public final class CWAirDropPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(
                 new RazlomOreListener(this, razlomManager), this);
 
-        // Регистрируем последним: снимаем отмену со стороны плагинов приватов
-        // после их обработчиков, сохраняя собственные ограничения событий.
+        // Уже существующие приваты не обходятся. Этот обработчик запрещает
+        // только создание новых приватных регионов/claims в активных зонах.
         getServer().getPluginManager().registerEvents(
-                new ZoneProtectionBypassListener(airDropManagers.values(), razlomManager), this);
+                new EventClaimCreationListener(
+                        airDropManagers.values(), razlomManager, claimProtectionHook), this);
 
         PluginCommand command = Objects.requireNonNull(
                 getCommand("cwairdrop"),
