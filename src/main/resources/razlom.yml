@@ -1,7 +1,7 @@
 # CW-AirDrop — мировой ивент «Тектонический разлом».
 # Этот файл содержит настройки разлома и его независимую таблицу лута.
 
-config-version: 8
+config-version: 9
 enabled: true
 lifetime-seconds: 3000
 
@@ -92,8 +92,14 @@ collapse:
 # Полоса BossBar поддерживает только один цвет; BLUE — наиболее подходящий холодный голубой оттенок.
 bossbar:
   fill-color: BLUE
-  title: "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fX: %x% Z: %z% &8| &b%time%"
-  warning-title: "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%"
+  # Общий шаблон BossBar. %status%, %x%, %z% и %time% заполняются автоматически.
+  format: "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ&8: &f%status% &8| &7X: %x% Z: %z% &8| &b%time%"
+  statuses:
+    warning: "Предвестники"
+    generating: "Генерация"
+    active: "Активен"
+    collapse-warning: "Скоро схлопнется"
+    collapsing: "Схлопывается"
 
 status:
   searching: "поиск безопасного места"
