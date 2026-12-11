@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 11
+config-version: 12
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -169,6 +169,379 @@ loot:
         unbreaking: 3
         mending: 1
 
+    # Expanded multi-page default loot (100 entries across 3 GUI pages).
+    netherite_ingot:
+      material: NETHERITE_INGOT
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    netherite_scrap:
+      material: NETHERITE_SCRAP
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    netherite_helmet:
+      material: NETHERITE_HELMET
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    netherite_leggings:
+      material: NETHERITE_LEGGINGS
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    netherite_boots:
+      material: NETHERITE_BOOTS
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    netherite_pickaxe:
+      material: NETHERITE_PICKAXE
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    netherite_axe:
+      material: NETHERITE_AXE
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    netherite_shovel:
+      material: NETHERITE_SHOVEL
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    netherite_hoe:
+      material: NETHERITE_HOE
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    diamond:
+      material: DIAMOND
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    diamond_block:
+      material: DIAMOND_BLOCK
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    emerald:
+      material: EMERALD
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    emerald_block:
+      material: EMERALD_BLOCK
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    beacon:
+      material: BEACON
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    nether_star:
+      material: NETHER_STAR
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    dragon_egg:
+      material: DRAGON_EGG
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    dragon_head:
+      material: DRAGON_HEAD
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    wither_skeleton_skull:
+      material: WITHER_SKELETON_SKULL
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    heart_of_the_sea:
+      material: HEART_OF_THE_SEA
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    conduit:
+      material: CONDUIT
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    end_crystal:
+      material: END_CRYSTAL
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    trident:
+      material: TRIDENT
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    mace:
+      material: MACE
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    heavy_core:
+      material: HEAVY_CORE
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    wind_charge:
+      material: WIND_CHARGE
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    breeze_rod:
+      material: BREEZE_ROD
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    trial_key:
+      material: TRIAL_KEY
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    ominous_trial_key:
+      material: OMINOUS_TRIAL_KEY
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    ominous_bottle:
+      material: OMINOUS_BOTTLE
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    echo_shard:
+      material: ECHO_SHARD
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    disc_fragment_5:
+      material: DISC_FRAGMENT_5
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    recovery_compass:
+      material: RECOVERY_COMPASS
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    netherite_upgrade_smithing_template:
+      material: NETHERITE_UPGRADE_SMITHING_TEMPLATE
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    sentry_armor_trim_smithing_template:
+      material: SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    dune_armor_trim_smithing_template:
+      material: DUNE_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    coast_armor_trim_smithing_template:
+      material: COAST_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    wild_armor_trim_smithing_template:
+      material: WILD_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    ward_armor_trim_smithing_template:
+      material: WARD_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    eye_armor_trim_smithing_template:
+      material: EYE_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    vex_armor_trim_smithing_template:
+      material: VEX_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    tide_armor_trim_smithing_template:
+      material: TIDE_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    snout_armor_trim_smithing_template:
+      material: SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    rib_armor_trim_smithing_template:
+      material: RIB_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    spire_armor_trim_smithing_template:
+      material: SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    wayfinder_armor_trim_smithing_template:
+      material: WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    shaper_armor_trim_smithing_template:
+      material: SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    silence_armor_trim_smithing_template:
+      material: SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    raiser_armor_trim_smithing_template:
+      material: RAISER_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    host_armor_trim_smithing_template:
+      material: HOST_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    bolt_armor_trim_smithing_template:
+      material: BOLT_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    flow_armor_trim_smithing_template:
+      material: FLOW_ARMOR_TRIM_SMITHING_TEMPLATE
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    diamond_helmet:
+      material: DIAMOND_HELMET
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    diamond_chestplate:
+      material: DIAMOND_CHESTPLATE
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    diamond_leggings:
+      material: DIAMOND_LEGGINGS
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    diamond_boots:
+      material: DIAMOND_BOOTS
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    diamond_sword:
+      material: DIAMOND_SWORD
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    diamond_pickaxe:
+      material: DIAMOND_PICKAXE
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    diamond_axe:
+      material: DIAMOND_AXE
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    diamond_shovel:
+      material: DIAMOND_SHOVEL
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    diamond_hoe:
+      material: DIAMOND_HOE
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    crossbow:
+      material: CROSSBOW
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    bow:
+      material: BOW
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    shield:
+      material: SHIELD
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    turtle_helmet:
+      material: TURTLE_HELMET
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    shulker_shell:
+      material: SHULKER_SHELL
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    shulker_box:
+      material: SHULKER_BOX
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    white_shulker_box:
+      material: WHITE_SHULKER_BOX
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    orange_shulker_box:
+      material: ORANGE_SHULKER_BOX
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    magenta_shulker_box:
+      material: MAGENTA_SHULKER_BOX
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    light_blue_shulker_box:
+      material: LIGHT_BLUE_SHULKER_BOX
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    yellow_shulker_box:
+      material: YELLOW_SHULKER_BOX
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    lime_shulker_box:
+      material: LIME_SHULKER_BOX
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    pink_shulker_box:
+      material: PINK_SHULKER_BOX
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    gray_shulker_box:
+      material: GRAY_SHULKER_BOX
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    light_gray_shulker_box:
+      material: LIGHT_GRAY_SHULKER_BOX
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    cyan_shulker_box:
+      material: CYAN_SHULKER_BOX
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    purple_shulker_box:
+      material: PURPLE_SHULKER_BOX
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    blue_shulker_box:
+      material: BLUE_SHULKER_BOX
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    brown_shulker_box:
+      material: BROWN_SHULKER_BOX
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    green_shulker_box:
+      material: GREEN_SHULKER_BOX
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    red_shulker_box:
+      material: RED_SHULKER_BOX
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    black_shulker_box:
+      material: BLACK_SHULKER_BOX
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    music_disc_13:
+      material: MUSIC_DISC_13
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    music_disc_cat:
+      material: MUSIC_DISC_CAT
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    music_disc_blocks:
+      material: MUSIC_DISC_BLOCKS
+      chance: 0.57
+      amount: {min: 1, max: 2}
+    music_disc_chirp:
+      material: MUSIC_DISC_CHIRP
+      chance: 0.81
+      amount: {min: 1, max: 2}
+    music_disc_far:
+      material: MUSIC_DISC_FAR
+      chance: 0.41
+      amount: {min: 1, max: 2}
+    music_disc_mall:
+      material: MUSIC_DISC_MALL
+      chance: 0.65
+      amount: {min: 1, max: 2}
+    music_disc_mellohi:
+      material: MUSIC_DISC_MELLOHI
+      chance: 0.25
+      amount: {min: 1, max: 2}
+    music_disc_stal:
+      material: MUSIC_DISC_STAL
+      chance: 0.49
+      amount: {min: 1, max: 2}
+    music_disc_strad:
+      material: MUSIC_DISC_STRAD
+      chance: 0.73
+      amount: {min: 1, max: 2}
+    music_disc_ward:
+      material: MUSIC_DISC_WARD
+      chance: 0.33
+      amount: {min: 1, max: 2}
+    music_disc_11:
+      material: MUSIC_DISC_11
+      chance: 0.57
+      amount: {min: 1, max: 2}
 
 messages:
   prefix: "&8[&cАирдроп&8] "
