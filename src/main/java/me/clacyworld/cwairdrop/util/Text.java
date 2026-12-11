@@ -17,6 +17,10 @@ public final class Text {
             "<gradient:(#[0-9a-fA-F]{6}):(#[0-9a-fA-F]{6})>(.*?)</gradient>",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL
     );
+    private static final Pattern CLASSIC_BLUE_GRADIENT = Pattern.compile(
+            "<blue-gradient>(.*?)</blue-gradient>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL
+    );
 
     private Text() {
     }
@@ -71,7 +75,30 @@ public final class Text {
         return (int) Math.round(from + (to - from) * progress);
     }
 
+    /**
+     * Renders the configurable two-tone blue gradient using only classic Minecraft
+     * color codes (&3 and &b), so legacy BossBar titles never contain hex sequences.
+     */
     public static String legacy(String text) {
-        return SECTION.serialize(component(text));
+        return SECTION.serialize(component(expandClassicBlueGradient(text == null ? "" : text)));
+    }
+
+    private static String expandClassicBlueGradient(String input) {
+        Matcher matcher = CLASSIC_BLUE_GRADIENT.matcher(input);
+        StringBuilder output = new StringBuilder(input.length() + 32);
+        int previousEnd = 0;
+        while (matcher.find()) {
+            output.append(input, previousEnd, matcher.start());
+            int[] codePoints = matcher.group(1).codePoints().toArray();
+            for (int i = 0; i < codePoints.length; i++) {
+                double progress = codePoints.length <= 1
+                        ? 0.0 : i / (double) (codePoints.length - 1);
+                output.append(progress < 0.5 ? "&3" : "&b");
+                output.appendCodePoint(codePoints[i]);
+            }
+            previousEnd = matcher.end();
+        }
+        output.append(input, previousEnd, input.length());
+        return output.toString();
     }
 }
