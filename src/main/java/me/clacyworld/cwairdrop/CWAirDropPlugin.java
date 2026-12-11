@@ -4,6 +4,7 @@ import me.clacyworld.cwairdrop.command.AirDropCommand;
 import me.clacyworld.cwairdrop.event.AirDropListener;
 import me.clacyworld.cwairdrop.event.RazlomListener;
 import me.clacyworld.cwairdrop.event.RazlomOreListener;
+import me.clacyworld.cwairdrop.event.ZoneProtectionBypassListener;
 import me.clacyworld.cwairdrop.loot.LootTable;
 import me.clacyworld.cwairdrop.manager.AirDropManager;
 import me.clacyworld.cwairdrop.manager.RazlomManager;
@@ -98,6 +99,11 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 new RazlomListener(this, razlomManager), this);
         getServer().getPluginManager().registerEvents(
                 new RazlomOreListener(this, razlomManager), this);
+
+        // Регистрируем последним: снимаем отмену со стороны плагинов приватов
+        // после их обработчиков, сохраняя собственные ограничения событий.
+        getServer().getPluginManager().registerEvents(
+                new ZoneProtectionBypassListener(airDropManagers.values(), razlomManager), this);
 
         PluginCommand command = Objects.requireNonNull(
                 getCommand("cwairdrop"),
