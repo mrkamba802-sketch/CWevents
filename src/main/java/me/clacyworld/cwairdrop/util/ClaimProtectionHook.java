@@ -72,6 +72,9 @@ public final class ClaimProtectionHook {
         if (griefPreventionPlugin == null || !griefPreventionPlugin.isEnabled()) {
             return false;
         }
+        if (!griefPreventionAvailable || griefPreventionInstance == null) {
+            return material == Material.GOLDEN_SHOVEL;
+        }
         try {
             Field field = griefPreventionInstance.getClass()
                     .getField("config_claims_modificationTool");
