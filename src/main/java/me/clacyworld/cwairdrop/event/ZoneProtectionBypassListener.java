@@ -6,11 +6,8 @@ import me.clacyworld.cwairdrop.menu.LootMenuHolder;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Openable;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Trident;
-import org.bukkit.entity.Firework;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -141,8 +138,7 @@ public final class ZoneProtectionBypassListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onHangingBreak(HangingBreakByEntityEvent event) {
         if (event.getRemover() instanceof Player player
-                && isInEventZone(player, event.getEntity().getLocation())
-                && !isAirdropActionDenied(player, event.getEntity().getLocation())) {
+                && isInEventZone(player, event.getEntity().getLocation())) {
             event.setCancelled(false);
         }
     }
@@ -150,10 +146,9 @@ public final class ZoneProtectionBypassListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onTeleport(PlayerTeleportEvent event) {
         if (event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL
-                && isAirdropActionDenied(event.getPlayer(), event.getFrom())
-                || event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL
-                && event.getTo() != null
-                && isAirdropActionDenied(event.getPlayer(), event.getTo())) {
+                && (isAirdropActionDenied(event.getPlayer(), event.getFrom())
+                || event.getTo() != null
+                && isAirdropActionDenied(event.getPlayer(), event.getTo()))) {
             // Эндэр-жемчуг остаётся запрещён собственными правилами аирдропа.
             return;
         }
