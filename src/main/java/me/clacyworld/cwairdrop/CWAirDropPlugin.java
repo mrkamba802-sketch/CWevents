@@ -503,6 +503,22 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 }
                 razlomConfig.set("config-version", 6);
             }
+            if (previousConfigVersion < 7) {
+                migrateRazlomDefault(razlomConfig, "messages.prefix",
+                        "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» ",
+                        "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» ");
+                migrateRazlomDefault(razlomConfig, "bossbar.title",
+                        "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fX: %x% Z: %z% &8| &b%time%",
+                        "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fX: %x% Z: %z% &8| &b%time%");
+                migrateRazlomDefault(razlomConfig, "bossbar.warning-title",
+                        "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%",
+                        "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
+                if (Math.abs(razlomConfig.getDouble("instability.silverfish-chance", 49.0) - 49.0)
+                        < 0.0001) {
+                    razlomConfig.set("instability.silverfish-chance", 41.0);
+                }
+                razlomConfig.set("config-version", 7);
+            }
 
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
