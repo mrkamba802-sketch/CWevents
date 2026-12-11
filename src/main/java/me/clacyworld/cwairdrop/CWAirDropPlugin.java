@@ -427,10 +427,88 @@ public final class CWAirDropPlugin extends JavaPlugin {
             if (previousConfigVersion < 4) {
                 razlomConfig.set("config-version", 4);
             }
+            if (previousConfigVersion < 5) {
+                // Обновляем только старые значения по умолчанию: индивидуальные
+                // тексты и префикс, настроенные владельцем сервера, сохраняются.
+                migrateRazlomDefault(razlomConfig, "messages.prefix",
+                        "&8[&4Разлом&8] ",
+                        "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» ");
+                migrateRazlomDefault(razlomConfig, "bossbar.title",
+                        "&c&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8| &fX: %x% Z: %z% &8| &e%time%",
+                        "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fX: %x% Z: %z% &8| &b%time%");
+                migrateRazlomDefault(razlomConfig, "bossbar.warning-title",
+                        "&c&lРАЗЛОМ СХЛОПЫВАЕТСЯ &8| &fX: %x% Z: %z% &8| &e%time%",
+                        "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
+                migrateRazlomDefault(razlomConfig, "collapse.warning-message",
+                        "&cРазлом начинает схлопываться! Выбирайтесь на поверхность!",
+                        "&fРазлом начинает схлопываться! Выбирайтесь на поверхность!");
+
+                String[][] restrictionMessages = {
+                        {"commands", "&fВ радиусе &a(%radius% блоков) &fкоманды запрещены.",
+                                "%prefix%&fВ радиусе &b(%radius% блоков) &fкоманды запрещены."},
+                        {"blocks", "&fВ радиусе &a(%radius% блоков) &fустановка блоков запрещена.",
+                                "%prefix%&fВ радиусе &b(%radius% блоков) &fустановка блоков запрещена."},
+                        {"liquids", "&fВ радиусе &a(%radius% блоков) &fразлив воды и лавы запрещён.",
+                                "%prefix%&fВ радиусе &b(%radius% блоков) &fразлив воды и лавы запрещён."},
+                        {"tridents", "&fВ радиусе &a(%radius% блоков) &fтрезубцы запрещены.",
+                                "%prefix%&fВ радиусе &b(%radius% блоков) &fтрезубцы запрещены."},
+                        {"elytra", "&fВ радиусе &a(%radius% блоков) &fэлитры запрещены.",
+                                "%prefix%&fВ радиусе &b(%radius% блоков) &fэлитры запрещены."},
+                        {"fireworks", "&fВ радиусе &a(%radius% блоков) &fфейерверки запрещены.",
+                                "%prefix%&fВ радиусе &b(%radius% блоков) &fфейерверки запрещены."}
+                };
+                for (String[] entry : restrictionMessages) {
+                    migrateRazlomDefault(razlomConfig, "quarantine.messages." + entry[0],
+                            entry[1], entry[2]);
+                }
+
+                migrateRazlomDefault(razlomConfig, "quarantine.actionbar-message",
+                        "&cВ зоне разлома действуют ограничения.",
+                        "%prefix%&fВ зоне разлома действуют ограничения.");
+                migrateRazlomDefault(razlomConfig, "messages.start",
+                        "&cОбнаружена тектоническая активность! Эпицентр: &e%x%, %y%, %z%&c. Разлом откроется через &e%seconds% сек.",
+                        "&fОбнаружена тектоническая активность! Эпицентр: &b%x%, %y%, %z%&f. Разлом откроется через &b%seconds% сек.");
+                migrateRazlomDefault(razlomConfig, "messages.start-failed",
+                        "&cНе удалось найти безопасную точку в мире world вне регионов. Повторите запуск позже.",
+                        "&fНе удалось найти безопасную точку в мире &bworld&f вне регионов. Повторите запуск позже.");
+                migrateRazlomDefault(razlomConfig, "messages.already-running",
+                        "&cТектонический разлом уже запущен.",
+                        "&fТектонический разлом уже запущен.");
+                migrateRazlomDefault(razlomConfig, "messages.opened",
+                        "&4&lТЕКТОНИЧЕСКИЙ РАЗЛОМ ОТКРЫТ! &cЗона карантина активирована.",
+                        "&fРазлом открылся! Зона карантина активирована.");
+                migrateRazlomDefault(razlomConfig, "messages.finished",
+                        "&aТектонический разлом полностью схлопнулся. Зона карантина снята.",
+                        "&fРазлом полностью схлопнулся. Зона карантина снята.");
+                migrateRazlomDefault(razlomConfig, "messages.tp-success",
+                        "&aВы телепортированы к эпицентру разлома.",
+                        "&fВы телепортированы к эпицентру разлома.");
+                migrateRazlomDefault(razlomConfig, "messages.no-event",
+                        "&cСейчас нет активного разлома.",
+                        "&fСейчас нет активного разлома.");
+                migrateRazlomDefault(razlomConfig, "messages.status-active",
+                        "&fРазлом: &e%x%, %y%, %z% &7| &e%status%",
+                        "&fРазлом: &b%x%, %y%, %z% &8| &f%status%");
+                migrateRazlomDefault(razlomConfig, "messages.quarantine-chat",
+                        "&fВ зоне разлома &a(%radius% блоков) &cзапрещены команды, блоки, трезубцы, элитры и фейерверки!",
+                        "%prefix%&fВ зоне разлома &b(%radius% блоков) &fдействуют ограничения.");
+                if (!razlomConfig.contains("bossbar.fill-color")) {
+                    razlomConfig.set("bossbar.fill-color", "BLUE");
+                }
+                razlomConfig.set("config-version", 5);
+            }
+
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить значения по умолчанию razlom.yml: "
                     + exception.getMessage());
+        }
+    }
+
+    private void migrateRazlomDefault(FileConfiguration config, String path,
+                                      String previousDefault, String newDefault) {
+        if (previousDefault.equals(config.getString(path))) {
+            config.set(path, newDefault);
         }
     }
 
