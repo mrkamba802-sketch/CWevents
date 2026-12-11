@@ -62,8 +62,14 @@ public final class EventClaimCreationListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPrivateBlockPlace(BlockPlaceEvent event) {
-        if (!isInsideAnyEvent(event.getBlockPlaced().getLocation())
-                || !protectionStoneMaterials.contains(event.getBlockPlaced().getType())) {
+        if (!isInsideAnyEvent(event.getBlockPlaced().getLocation())) {
+            return;
+        }
+
+        boolean protectionStone = protectionStoneMaterials.contains(
+                event.getBlockPlaced().getType());
+        boolean weelsPrivate = claimProtection.isWeelsPrivateBlock(event.getItemInHand());
+        if (!protectionStone && !weelsPrivate) {
             return;
         }
 
