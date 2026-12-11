@@ -426,7 +426,7 @@ public final class AirDropManager {
     private void applyWeaknessAura(AirDropSession session) {
         double radius = Math.max(1.0, config.getDouble("protection.radius", 100.0));
         double chance = Math.max(0.0, Math.min(100.0,
-                config.getDouble("protection.weakness-chance", 19.0)));
+                config.getDouble("protection.weakness-chance", 5.0)));
         int duration = Math.max(1,
                 config.getInt("protection.weakness-duration-seconds", 6)) * 20;
 
@@ -434,9 +434,9 @@ public final class AirDropManager {
             // Зона аирдропа — горизонтальный цилиндр: эффект действует на любой высоте.
             if (isInsideZone(player.getLocation())
                     && random.nextDouble(100.0) < chance) {
-                // Weakness II: amplifier 1 (уровни эффектов начинаются с нуля).
+                // Weakness I: amplifier 0 (уровни эффектов начинаются с нуля).
                 player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.WEAKNESS, duration, 1, false, true, true
+                        PotionEffectType.WEAKNESS, duration, 0, false, true, true
                 ), true);
             }
         }
@@ -666,9 +666,9 @@ public final class AirDropManager {
         broadcastSimple("messages.opened");
 
         int minimumItems = Math.max(1,
-                config.getInt("loot.min-items-per-airdrop", 6));
+                config.getInt("loot.min-items-per-airdrop", 7));
         int maximumItems = Math.max(minimumItems,
-                config.getInt("loot.max-items-per-airdrop", 15));
+                config.getInt("loot.max-items-per-airdrop", 16));
         session.lootItems = lootTable.rollAirdropLoot(minimumItems, maximumItems);
 
         if (session.lootItems.isEmpty()) {
@@ -678,7 +678,7 @@ public final class AirDropManager {
         }
 
         int fountainSeconds = Math.max(1,
-                config.getInt("event.loot-fountain-seconds", 10));
+                config.getInt("event.loot-fountain-seconds", 8));
         int intervalTicks = Math.max(1,
                 config.getInt("event.loot-burst-interval-ticks", 5));
         int bursts = Math.max(1, (fountainSeconds * 20 + intervalTicks - 1) / intervalTicks);
@@ -721,12 +721,12 @@ public final class AirDropManager {
     }
 
     /**
-     * Равномерно распределяет выбранные 6–15 наград по всей длительности фонтана.
+     * Равномерно распределяет выбранные 7–16 наград по всей длительности фонтана.
      */
     private void spawnLootBurst(AirDropSession session) {
         Location origin = session.landing.clone().add(0.0, 1.15, 0.0);
         // Распределяем предметы равномерно по всем интервалам, чтобы фонтан
-        // действительно продолжался полные 10 секунд даже при небольшом числе стеков.
+        // действительно продолжался всю настроенную длительность фонтана.
         int firstItem = (int) ((long) session.lootBursts * session.lootItems.size()
                 / session.lootTotalBursts);
         int endItem = (int) ((long) (session.lootBursts + 1) * session.lootItems.size()
