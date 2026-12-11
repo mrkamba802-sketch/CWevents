@@ -531,6 +531,11 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 }
                 razlomConfig.set("config-version", 8);
             }
+            if (previousConfigVersion < 9) {
+                // Новые bossbar.format и bossbar.statuses автоматически добавляются
+                // из defaults; не перезаписываем прежние пользовательские поля.
+                razlomConfig.set("config-version", 9);
+            }
 
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
