@@ -324,6 +324,12 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 config.set("config-version", 11);
             }
 
+            if (previousConfigVersion < 12) {
+                // Новые стандартные предметы копируются из resource defaults;
+                // пользовательские записи и их шансы при этом не перезаписываются.
+                config.set("config-version", 12);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
