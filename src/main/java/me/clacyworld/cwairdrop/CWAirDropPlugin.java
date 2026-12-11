@@ -330,6 +330,15 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 config.set("config-version", 12);
             }
 
+            if (previousConfigVersion < 13) {
+                // Пользователь попросил начать таблицы всех трёх аирдропов с нуля.
+                // Очищаем и встроенные, и ранее добавленные записи, не затрагивая
+                // остальные параметры события и loot GUI.
+                config.set("loot.items", null);
+                config.createSection("loot.items");
+                config.set("config-version", 13);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
