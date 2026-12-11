@@ -426,7 +426,7 @@ public final class AirDropManager {
     private void applyWeaknessAura(AirDropSession session) {
         double radius = Math.max(1.0, config.getDouble("protection.radius", 100.0));
         double chance = Math.max(0.0, Math.min(100.0,
-                config.getDouble("protection.weakness-chance", 21.0)));
+                config.getDouble("protection.weakness-chance", 19.0)));
         int duration = Math.max(1,
                 config.getInt("protection.weakness-duration-seconds", 6)) * 20;
 
@@ -448,7 +448,7 @@ public final class AirDropManager {
             return;
         }
         // Защитники появляются только одной волной; дальнейшие мини-события — молнии.
-        if (session.guardWavesSpawned < 1) {
+        if (session.guardWavesSpawned < 2) {
             spawnGuards(session);
         } else {
             runLightningMiniEvent(session);
@@ -482,7 +482,7 @@ public final class AirDropManager {
     }
 
     private void spawnGuards(AirDropSession session) {
-        if (session.guardWavesSpawned >= 1) {
+        if (session.guardWavesSpawned >= 2) {
             return;
         }
 
