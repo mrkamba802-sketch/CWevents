@@ -374,8 +374,11 @@ public final class RazlomListener implements Listener {
         String radiusText = new DecimalFormat("0.##",
                 DecimalFormatSymbols.getInstance(Locale.US)).format(radius);
         message = message.replace("%radius%", radiusText);
-        player.sendMessage(Text.component(prefix + message));
-        player.sendActionBar(Text.component(message));
+        String formattedMessage = message.contains("%prefix%")
+                ? message.replace("%prefix%", prefix)
+                : prefix + message;
+        player.sendMessage(Text.component(formattedMessage));
+        player.sendActionBar(Text.component(formattedMessage));
     }
 
 }
