@@ -519,6 +519,18 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 }
                 razlomConfig.set("config-version", 7);
             }
+            if (previousConfigVersion < 8) {
+                migrateRazlomDefault(razlomConfig, "bossbar.title",
+                        "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fX: %x% Z: %z% &8| &b%time%",
+                        "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fX: %x% Z: %z% &8| &b%time%");
+                migrateRazlomDefault(razlomConfig, "bossbar.warning-title",
+                        "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%",
+                        "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
+                if (!razlomConfig.contains("rift.spiders.follow-range")) {
+                    razlomConfig.set("rift.spiders.follow-range", 30.0);
+                }
+                razlomConfig.set("config-version", 8);
+            }
 
             saveRazlomConfig();
         } catch (IOException | NullPointerException exception) {
