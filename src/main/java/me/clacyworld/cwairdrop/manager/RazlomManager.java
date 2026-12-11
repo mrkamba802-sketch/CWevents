@@ -15,6 +15,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -45,10 +46,17 @@ import java.util.TreeMap;
  */
 public final class RazlomManager {
 
+    private static final int DEFAULT_SURFACE_CLEARANCE_BLOCKS = 2;
+
     private final JavaPlugin plugin;
     private final WorldGuardHook worldGuard;
     private final org.bukkit.configuration.file.FileConfiguration config;
     private final LootTable lootTable;
+
+    private int surfaceClearanceBlocks() {
+        return Math.max(1, Math.min(4,
+                config.getInt("rift.surface-clearance-blocks", DEFAULT_SURFACE_CLEARANCE_BLOCKS)));
+    }
     private final NamespacedKey riftSpiderKey;
     private final Random random = new Random();
     private final BossBar bossBar = Bukkit.createBossBar("", BarColor.BLUE, BarStyle.SOLID);
@@ -152,7 +160,8 @@ public final class RazlomManager {
             search.candidate = candidate;
             search.headings = createRiftHeadings(search.length);
             search.validator = new RiftFootprintValidator(
-                    search.world, candidate, search.headings, search.width, search.minimumY);
+                    search.world, candidate, search.headings, search.width, search.minimumY,
+                    surfaceClearanceBlocks());
             if (search.validator.isFinished() && !search.validator.isValid()) {
                 advanceRiftCandidate(search);
             }
@@ -353,8 +362,13 @@ public final class RazlomManager {
                     continue;
                 }
 
+                boolean surfaceClearance = session.surfaceClearancePositions.contains(pos);
+                if (surfaceClearance) {
+                    session.surfaceClearanceBlockData.putIfAbsent(pos, block.getBlockData().clone());
+                }
+
                 Material ore = null;
-                if (session.wallPositions.contains(pos)
+                if (!surfaceClearance && session.wallPositions.contains(pos)
                         && random.nextDouble() * 100.0 < session.oreWallChance) {
                     ore = random.nextDouble() * 100.0 < session.ancientDebrisChance
                             ? Material.ANCIENT_DEBRIS
@@ -511,12 +525,17 @@ public final class RazlomManager {
         session.geometryReady = false;
         session.layers.clear();
         session.wallPositions.clear();
+        session.geometryPositions.clear();
+        session.surfaceClearancePositions.clear();
+        session.surfaceClearanceBlockData.clear();
         session.affectedChunks.clear();
         session.riftSurfaceHeights.clear();
     }
 
     /**
-     * Формирует несколько продольных срезов за тик вместо подготовки всей трещины сразу.
+     * Формирует геометрию по фактической высоте каждой колонки входа.
+     * Дополнительный просвет удаляет снег и растительность над поверхностью,
+     * которые не учитываются обычной картой высот Minecraft.
      */
     private void buildRiftGeometryBatch(Session session, int stepsPerTick) {
         World world = session.center.getWorld();
@@ -524,35 +543,53 @@ public final class RazlomManager {
         int endStep = Math.min(length, session.geometryStep + Math.max(1, stepsPerTick));
         double centerX = session.center.getX();
         double centerZ = session.center.getZ();
+        int surfaceClearance = surfaceClearanceBlocks();
 
         for (int step = session.geometryStep; step < endStep; step++) {
             double angle = session.riftHeadings.get(step);
             int x = (int) Math.round(centerX + Math.cos(angle) * step);
             int z = (int) Math.round(centerZ + Math.sin(angle) * step);
-            int surfaceY = world.getHighestBlockYAt(x, z);
-            session.riftSurfaceHeights.add(surfaceY);
-            if (surfaceY <= session.geometryMinimumY) {
+            int centerSurfaceY = world.getHighestBlockYAt(x, z);
+            session.riftSurfaceHeights.add(centerSurfaceY);
+            if (centerSurfaceY <= session.geometryMinimumY) {
                 continue;
             }
 
-            int height = Math.max(1, surfaceY - session.geometryMinimumY);
-            for (int y = session.geometryMinimumY; y <= surfaceY; y++) {
-                double depthRatio = (surfaceY - y) / (double) height;
-                int width = (int) Math.round(session.geometryTopWidth
-                        - (session.geometryTopWidth - session.geometryBottomWidth) * depthRatio);
-                width = Math.max(1, width);
-                double perpendicularX = -Math.sin(angle);
-                double perpendicularZ = Math.cos(angle);
+            double perpendicularX = -Math.sin(angle);
+            double perpendicularZ = Math.cos(angle);
+            for (int index = 0; index < session.geometryTopWidth; index++) {
+                double offset = index - (session.geometryTopWidth - 1) / 2.0;
+                int blockX = x + (int) Math.round(perpendicularX * offset);
+                int blockZ = z + (int) Math.round(perpendicularZ * offset);
+                int columnSurfaceY = world.getHighestBlockYAt(blockX, blockZ);
+                if (columnSurfaceY <= session.geometryMinimumY) {
+                    continue;
+                }
 
-                for (int index = 0; index < width; index++) {
-                    double offset = index - (width - 1) / 2.0;
-                    int blockX = x + (int) Math.round(perpendicularX * offset);
-                    int blockZ = z + (int) Math.round(perpendicularZ * offset);
+                int height = Math.max(1, columnSurfaceY - session.geometryMinimumY);
+                int topY = Math.min(world.getMaxHeight() - 1,
+                        columnSurfaceY + surfaceClearance);
+                for (int y = session.geometryMinimumY; y <= topY; y++) {
+                    double depthRatio = (columnSurfaceY - y) / (double) height;
+                    int width = (int) Math.round(session.geometryTopWidth
+                            - (session.geometryTopWidth - session.geometryBottomWidth) * depthRatio);
+                    width = Math.max(1, Math.min(session.geometryTopWidth, width));
+                    int firstLane = (session.geometryTopWidth - width) / 2;
+                    if (index < firstLane || index >= firstLane + width) {
+                        continue;
+                    }
+
                     BlockPos pos = new BlockPos(blockX, y, blockZ);
-                    session.layers.computeIfAbsent(y, ignored -> new ArrayList<>()).add(pos);
+                    if (session.geometryPositions.add(pos)) {
+                        session.layers.computeIfAbsent(y, ignored -> new ArrayList<>()).add(pos);
+                    }
                     session.affectedChunks.add(new ChunkPos(blockX >> 4, blockZ >> 4));
-                    if (index == 0 || index == width - 1 || y == session.geometryMinimumY) {
+                    if (index == firstLane || index == firstLane + width - 1
+                            || y == session.geometryMinimumY) {
                         session.wallPositions.add(pos);
+                    }
+                    if (y > columnSurfaceY) {
+                        session.surfaceClearancePositions.add(pos);
                     }
                 }
             }
@@ -790,7 +827,10 @@ public final class RazlomManager {
                     && (processed == 0 || System.nanoTime() - workStartedAt < tickBudgetNanos)) {
                 BlockPos pos = session.collapseQueue.get(session.collapseBlockIndex++);
                 Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
-                if (block.getType() != Material.BEDROCK) {
+                BlockData originalSurfaceData = session.surfaceClearanceBlockData.remove(pos);
+                if (originalSurfaceData != null) {
+                    block.setBlockData(originalSurfaceData, false);
+                } else if (block.getType() != Material.BEDROCK) {
                     block.setType(pos.y() < 0 ? Material.DEEPSLATE : Material.STONE, false);
                 }
                 session.unstableOres.remove(block.getLocation());
@@ -1147,7 +1187,10 @@ public final class RazlomManager {
                 Material fill = layer.getKey() < 0 ? Material.DEEPSLATE : Material.STONE;
                 for (BlockPos pos : layer.getValue()) {
                     Block block = session.center.getWorld().getBlockAt(pos.x(), pos.y(), pos.z());
-                    if (block.getType() != Material.BEDROCK) {
+                    BlockData originalSurfaceData = session.surfaceClearanceBlockData.remove(pos);
+                    if (originalSurfaceData != null) {
+                        block.setBlockData(originalSurfaceData, false);
+                    } else if (block.getType() != Material.BEDROCK) {
                         block.setType(fill, false);
                     }
                 }
@@ -1231,10 +1274,12 @@ public final class RazlomManager {
         private final List<Double> headings;
         private final int width;
         private final int minimumY;
+        private final int surfaceClearanceBlocks;
 
         private int stepIndex;
         private int laneIndex;
         private int currentSurfaceY;
+        private int currentClearanceTopY;
         private int currentBlockX;
         private int currentBlockZ;
         private int nextCheckY;
@@ -1244,12 +1289,14 @@ public final class RazlomManager {
         private boolean finished;
 
         private RiftFootprintValidator(World world, Location center,
-                                       List<Double> headings, int width, int minimumY) {
+                                       List<Double> headings, int width, int minimumY,
+                                       int surfaceClearanceBlocks) {
             this.world = world;
             this.center = center.clone();
             this.headings = headings;
             this.width = width;
             this.minimumY = minimumY;
+            this.surfaceClearanceBlocks = surfaceClearanceBlocks;
             this.finished = headings.isEmpty();
         }
 
@@ -1265,20 +1312,11 @@ public final class RazlomManager {
                     double angle = headings.get(stepIndex);
                     int x = (int) Math.round(center.getX() + Math.cos(angle) * stepIndex);
                     int z = (int) Math.round(center.getZ() + Math.sin(angle) * stepIndex);
-                    currentSurfaceY = world.getHighestBlockYAt(x, z);
-                    if (currentSurfaceY <= minimumY
-                            || world.getBiome(x, currentSurfaceY, z).name().contains("OCEAN")) {
-                        valid = false;
-                        finished = true;
-                        return;
-                    }
-
                     double offset = laneIndex - (width - 1) / 2.0;
                     currentBlockX = x + (int) Math.round(-Math.sin(angle) * offset);
                     currentBlockZ = z + (int) Math.round(Math.cos(angle) * offset);
-                    Location surface = new Location(world, currentBlockX + 0.5,
-                            currentSurfaceY + 1.0, currentBlockZ + 0.5);
-                    if (!world.getWorldBorder().isInside(surface)
+                    currentSurfaceY = world.getHighestBlockYAt(currentBlockX, currentBlockZ);
+                    if (currentSurfaceY <= minimumY
                             || world.getBiome(currentBlockX, currentSurfaceY, currentBlockZ)
                             .name().contains("OCEAN")) {
                         valid = false;
@@ -1286,12 +1324,22 @@ public final class RazlomManager {
                         return;
                     }
 
+                    Location surface = new Location(world, currentBlockX + 0.5,
+                            currentSurfaceY + 1.0, currentBlockZ + 0.5);
+                    if (!world.getWorldBorder().isInside(surface)) {
+                        valid = false;
+                        finished = true;
+                        return;
+                    }
+
+                    currentClearanceTopY = Math.min(world.getMaxHeight() - 1,
+                            currentSurfaceY + surfaceClearanceBlocks);
                     nextCheckY = minimumY;
                     lastCheckedY = Integer.MIN_VALUE;
                     laneInitialized = true;
                 }
 
-                if (nextCheckY <= currentSurfaceY) {
+                if (nextCheckY <= currentClearanceTopY) {
                     if (worldGuard.isProtected(
                             new Location(world, currentBlockX, nextCheckY, currentBlockZ))) {
                         valid = false;
@@ -1306,14 +1354,14 @@ public final class RazlomManager {
                     continue;
                 }
 
-                if (lastCheckedY != currentSurfaceY) {
+                if (lastCheckedY != currentClearanceTopY) {
                     if (worldGuard.isProtected(
-                            new Location(world, currentBlockX, currentSurfaceY, currentBlockZ))) {
+                            new Location(world, currentBlockX, currentClearanceTopY, currentBlockZ))) {
                         valid = false;
                         finished = true;
                         return;
                     }
-                    lastCheckedY = currentSurfaceY;
+                    lastCheckedY = currentClearanceTopY;
                     remaining--;
                     continue;
                 }
@@ -1395,6 +1443,9 @@ public final class RazlomManager {
         private boolean chunkLoadPending;
         private boolean chunkLoadFailed;
         private final NavigableMap<Integer, List<BlockPos>> layers = new TreeMap<>();
+        private final Set<BlockPos> geometryPositions = new HashSet<>();
+        private final Set<BlockPos> surfaceClearancePositions = new HashSet<>();
+        private final Map<BlockPos, BlockData> surfaceClearanceBlockData = new HashMap<>();
         private final List<Integer> riftSurfaceHeights = new ArrayList<>();
         private final List<Spider> riftSpiders = new ArrayList<>();
         private final List<org.bukkit.entity.Silverfish> riftSilverfish = new ArrayList<>();
