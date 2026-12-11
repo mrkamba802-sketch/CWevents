@@ -1,7 +1,7 @@
 # CW-AirDrop — мировой ивент «Тектонический разлом».
 # Этот файл содержит настройки разлома и его независимую таблицу лута.
 
-config-version: 6
+config-version: 7
 enabled: true
 lifetime-seconds: 3000
 
@@ -70,7 +70,7 @@ instability:
   blindness-chance: 17.0
   triple-drop-chance: 24.0
   explosion-chance: 28.0
-  silverfish-chance: 49.0
+  silverfish-chance: 41.0
   silverfish-max-count: 20 # Максимум одновременно живых чешуйниц от нестабильных руд
   poison-duration-seconds: 8
   poison-amplifier: 3
@@ -91,8 +91,8 @@ collapse:
 # Полоса BossBar поддерживает только один цвет; BLUE — наиболее подходящий холодный голубой оттенок.
 bossbar:
   fill-color: BLUE
-  title: "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fX: %x% Z: %z% &8| &b%time%"
-  warning-title: "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%"
+  title: "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fX: %x% Z: %z% &8| &b%time%"
+  warning-title: "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%"
 
 status:
   searching: "поиск безопасного места"
@@ -103,7 +103,7 @@ status:
   collapsing: "схлопывание"
 
 messages:
-  prefix: "<gradient:#28DCEB:#87B8FF>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</gradient> &8» "
+  prefix: "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» "
   start: "&fОбнаружена тектоническая активность! Эпицентр: &b%x%, %y%, %z%&f. Разлом откроется через &b%seconds% сек."
   start-failed: "&fНе удалось найти безопасную точку в мире &bworld&f вне регионов. Повторите запуск позже."
   already-running: "&fТектонический разлом уже запущен."
