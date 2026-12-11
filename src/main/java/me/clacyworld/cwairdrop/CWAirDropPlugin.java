@@ -316,6 +316,14 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 config.set("config-version", 10);
             }
 
+            if (previousConfigVersion < 11) {
+                // Снижаем прежнее значение по умолчанию, не затрагивая вручную заданные шансы.
+                if (Math.abs(config.getDouble("protection.weakness-chance", 21.0) - 21.0) < 0.0001) {
+                    config.set("protection.weakness-chance", 19.0);
+                }
+                config.set("config-version", 11);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
