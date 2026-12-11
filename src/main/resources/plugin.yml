@@ -8,6 +8,7 @@ website: https://github.com/mrkamba802-sketch/CWevents
 softdepend:
   - WorldGuard
   - GriefPrevention
+  - WeelsBlockPrivates
   - GriefDefender
   - Lands
   - Residence
