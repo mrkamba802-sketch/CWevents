@@ -20,6 +20,7 @@ public final class LootMenu {
     public static final int PREVIOUS_SLOT = 45;
     public static final int CLOSE_SLOT = 48;
     public static final int ADD_SLOT = 49;
+    public static final int PAGE_INFO_SLOT = 50;
     public static final int NEXT_SLOT = 53;
 
     private final LootTable lootTable;
@@ -34,9 +35,14 @@ public final class LootMenu {
         return eventId;
     }
 
+    public int getPageCount() {
+        return Math.max(1, (lootTable.getKeys().size() + PAGE_SIZE - 1) / PAGE_SIZE);
+    }
+
     public void open(Player player, int requestedPage) {
         List<String> keys = lootTable.getKeys();
-        int maxPage = Math.max(0, (keys.size() - 1) / PAGE_SIZE);
+        int pageCount = Math.max(1, (keys.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+        int maxPage = pageCount - 1;
         int page = Math.max(0, Math.min(requestedPage, maxPage));
 
         String title = lootTable.getConfig().getString("loot.gui.title", "&8Настройка лута аирдропа");
@@ -78,9 +84,13 @@ public final class LootMenu {
         }
 
         inventory.setItem(PREVIOUS_SLOT,
-                button(Material.ARROW,
-                        lootTable.getConfig().getString("loot.gui.previous-button-name", "&eПредыдущая страница"),
-                        List.of(lootTable.getConfig().getString("loot.gui.previous-button-lore", "&7Перейти назад"))));
+                button(page > 0 ? Material.ARROW : Material.GRAY_STAINED_GLASS_PANE,
+                        page > 0
+                                ? lootTable.getConfig().getString("loot.gui.previous-button-name", "&eПредыдущая страница")
+                                : "&8Первая страница",
+                        List.of(page > 0
+                                ? lootTable.getConfig().getString("loot.gui.previous-button-lore", "&7Перейти назад")
+                                : "&7Вы уже на первой странице")));
         inventory.setItem(CLOSE_SLOT,
                 button(Material.BARRIER,
                         lootTable.getConfig().getString("loot.gui.close-button-name", "&cЗакрыть меню"),
@@ -99,10 +109,18 @@ public final class LootMenu {
                 button(Material.HOPPER,
                         lootTable.getConfig().getString("loot.gui.add-button-name", "&aДобавить предмет из руки"),
                         renderedAddLore));
+        inventory.setItem(PAGE_INFO_SLOT,
+                button(Material.PAPER,
+                        "&bСтраница &f" + (page + 1) + " &7из &f" + pageCount,
+                        List.of("&7Всего предметов: &f" + keys.size())));
         inventory.setItem(NEXT_SLOT,
-                button(Material.ARROW,
-                        lootTable.getConfig().getString("loot.gui.next-button-name", "&eСледующая страница"),
-                        List.of(lootTable.getConfig().getString("loot.gui.next-button-lore", "&7Перейти вперёд"))));
+                button(page + 1 < pageCount ? Material.ARROW : Material.GRAY_STAINED_GLASS_PANE,
+                        page + 1 < pageCount
+                                ? lootTable.getConfig().getString("loot.gui.next-button-name", "&eСледующая страница")
+                                : "&8Последняя страница",
+                        List.of(page + 1 < pageCount
+                                ? lootTable.getConfig().getString("loot.gui.next-button-lore", "&7Перейти вперёд")
+                                : "&7Больше страниц нет")));
 
         player.openInventory(inventory);
     }
