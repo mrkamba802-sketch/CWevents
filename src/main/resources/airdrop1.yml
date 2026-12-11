@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 13
+config-version: 14
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -21,7 +21,7 @@ spawn:
 protection:
   # Горизонтальный радиус по X/Z; ограничения действуют на любой высоте и глубине.
   radius: 100.0
-  weakness-chance: 19.0
+  weakness-chance: 5.0
   weakness-duration-seconds: 6
   glowing-radius: 15.0
   capture-player-radius: 10.0
@@ -51,7 +51,7 @@ event:
   self-destruct-countdown-seconds: 10
   ascent-height: 25.0
   ascent-seconds: 3
-  loot-fountain-seconds: 10
+  loot-fountain-seconds: 8
   loot-finish-delay-seconds: 3
   loot-burst-interval-ticks: 5
 
@@ -76,8 +76,8 @@ mini-events:
   guard-name: "&cОхранник груза"
 
 loot:
-  min-items-per-airdrop: 6
-  max-items-per-airdrop: 15
+  min-items-per-airdrop: 7
+  max-items-per-airdrop: 16
   default-chance: 1.0
   gui:
     title: "&8Лут: &aОбычный Аирдроп"
