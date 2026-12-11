@@ -378,7 +378,6 @@ public final class RazlomListener implements Listener {
                 ? message.replace("%prefix%", prefix)
                 : prefix + message;
         player.sendMessage(Text.component(formattedMessage));
-        player.sendActionBar(Text.component(formattedMessage));
     }
 
 }
