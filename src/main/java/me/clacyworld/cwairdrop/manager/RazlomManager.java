@@ -4,6 +4,7 @@ import me.clacyworld.cwairdrop.loot.LootTable;
 import me.clacyworld.cwairdrop.util.Text;
 import me.clacyworld.cwairdrop.util.WorldEventLocationFinder;
 import me.clacyworld.cwairdrop.util.WorldGuardHook;
+import me.clacyworld.cwairdrop.util.ClaimProtectionHook;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -50,6 +51,7 @@ public final class RazlomManager {
 
     private final JavaPlugin plugin;
     private final WorldGuardHook worldGuard;
+    private final ClaimProtectionHook claimProtection;
     private final org.bukkit.configuration.file.FileConfiguration config;
     private final LootTable lootTable;
 
@@ -67,11 +69,12 @@ public final class RazlomManager {
 
     public RazlomManager(JavaPlugin plugin, WorldGuardHook worldGuard,
                          org.bukkit.configuration.file.FileConfiguration config,
-                         LootTable lootTable) {
+                         LootTable lootTable, ClaimProtectionHook claimProtection) {
         this.plugin = plugin;
         this.worldGuard = worldGuard;
         this.config = config;
         this.lootTable = lootTable;
+        this.claimProtection = claimProtection;
         this.riftSpiderKey = new NamespacedKey(plugin, "rift_spider");
         scheduleAutomaticStarts();
     }
@@ -168,7 +171,7 @@ public final class RazlomManager {
             return;
         }
 
-        search.validator.advance(worldGuard, 16);
+        search.validator.advance(worldGuard, claimProtection, 16);
         if (!search.validator.isFinished()) {
             return;
         }
@@ -1011,19 +1014,20 @@ public final class RazlomManager {
         bossBar.setVisible(true);
     }
 
-    public boolean isInsideQuarantine(Location location) {
+    /** Проверяет границы события с момента объявления предвестников, включая WARNING. */
+    public boolean isInsideEventZone(Location location) {
         if (active == null || location == null || location.getWorld() == null
-                || active.phase == Phase.WARNING
                 || !Objects.equals(location.getWorld(), active.center.getWorld())) {
             return false;
         }
         double radius = Math.max(1.0, config.getDouble("quarantine.radius", 125.0));
-        // Карантин — вертикальный цилиндр: глубина и высота игрока не уменьшают
-        // горизонтальный радиус. Иначе подземные игроки могли обходить запреты,
-        // находясь ближе 125 блоков по X/Z, но далеко по оси Y.
         double dx = location.getX() - active.center.getX();
         double dz = location.getZ() - active.center.getZ();
         return dx * dx + dz * dz <= radius * radius;
+    }
+
+    public boolean isInsideQuarantine(Location location) {
+        return active != null && active.phase != Phase.WARNING && isInsideEventZone(location);
     }
 
     public boolean isProtectedPlayerAction(Player player, Location location) {
@@ -1312,7 +1316,8 @@ public final class RazlomManager {
             this.finished = headings.isEmpty();
         }
 
-        private void advance(WorldGuardHook worldGuard, int checksPerTick) {
+        private void advance(WorldGuardHook worldGuard, ClaimProtectionHook claimProtection,
+                              int checksPerTick) {
             int remaining = Math.max(1, checksPerTick);
             while (!finished && remaining > 0) {
                 if (!laneInitialized) {
@@ -1338,7 +1343,8 @@ public final class RazlomManager {
 
                     Location surface = new Location(world, currentBlockX + 0.5,
                             currentSurfaceY + 1.0, currentBlockZ + 0.5);
-                    if (!world.getWorldBorder().isInside(surface)) {
+                    if (!world.getWorldBorder().isInside(surface)
+                            || claimProtection.isClaimed(surface)) {
                         valid = false;
                         finished = true;
                         return;
