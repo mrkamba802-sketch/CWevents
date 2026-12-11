@@ -62,7 +62,9 @@ public final class ZoneProtectionBypassListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onBlockDamage(BlockDamageEvent event) {
-        if (isInEventZone(event.getPlayer(), event.getBlock().getLocation())) {
+        Location blockLocation = event.getBlock().getLocation();
+        if (isInEventZone(event.getPlayer(), blockLocation)
+                && !isAirdropActionDenied(event.getPlayer(), blockLocation)) {
             event.setCancelled(false);
         }
     }
@@ -138,7 +140,8 @@ public final class ZoneProtectionBypassListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onHangingBreak(HangingBreakByEntityEvent event) {
         if (event.getRemover() instanceof Player player
-                && isInEventZone(player, event.getEntity().getLocation())) {
+                && isInEventZone(player, event.getEntity().getLocation())
+                && !isAirdropActionDenied(player, event.getEntity().getLocation())) {
             event.setCancelled(false);
         }
     }
