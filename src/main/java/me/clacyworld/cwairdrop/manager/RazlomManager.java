@@ -303,6 +303,7 @@ public final class RazlomManager {
         }
         session.phase = Phase.GENERATING;
         initializeRiftGeometry(session);
+        updateBossBar(session);
 
         int blocksPerTick = Math.max(1,
                 Math.min(20, config.getInt("rift.blocks-per-tick", 20)));
@@ -942,36 +943,40 @@ public final class RazlomManager {
         if (active != session) {
             return;
         }
+
         long remaining;
-        String titleTemplate;
+        String statusKey;
+        String fallbackStatus;
         double progress;
+
         if (session.phase == Phase.WARNING) {
             remaining = session.warningRemaining;
-            titleTemplate = config.getString("bossbar.title",
-                    "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fX: %x% Z: %z% &8| &b%time%");
+            statusKey = "warning";
+            fallbackStatus = "Предвестники";
             progress = session.warningRemaining / (double) Math.max(1, session.warningTotal);
+        } else if (session.phase == Phase.GENERATING) {
+            remaining = 0;
+            statusKey = "generating";
+            fallbackStatus = "Генерация";
+            progress = 1.0;
         } else if (session.phase == Phase.ACTIVE) {
             remaining = session.activeRemaining;
-            String activeTitlePath = session.collapseWarned
-                    ? "bossbar.warning-title" : "bossbar.title";
-            titleTemplate = config.getString(activeTitlePath,
-                    config.getString("bossbar.title",
-                            "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fX: %x% Z: %z% &8| &b%time%"));
+            statusKey = session.collapseWarned ? "collapse-warning" : "active";
+            fallbackStatus = session.collapseWarned ? "Скоро схлопнется" : "Активен";
             progress = session.activeRemaining / (double) Math.max(1,
                     config.getLong("lifetime-seconds", 3600L));
-        } else if (session.phase == Phase.COLLAPSING) {
-            remaining = Math.max(0, (session.collapseTotalTicks - session.collapseTicks) / 20);
-            titleTemplate = config.getString("bossbar.warning-title",
-                    "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
-            progress = 1.0 - session.collapseTicks / (double) Math.max(1, session.collapseTotalTicks);
         } else {
-            remaining = 0;
-            titleTemplate = config.getString("bossbar.title",
-                    "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fОткрывается...");
-            progress = 1.0;
+            remaining = Math.max(0, (session.collapseTotalTicks - session.collapseTicks) / 20);
+            statusKey = "collapsing";
+            fallbackStatus = "Схлопывается";
+            progress = 1.0 - session.collapseTicks / (double) Math.max(1, session.collapseTotalTicks);
         }
 
+        String status = config.getString("bossbar.statuses." + statusKey, fallbackStatus);
+        String titleTemplate = config.getString("bossbar.format",
+                "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ&8: &f%status% &8| &7X: %x% Z: %z% &8| &b%time%");
         String title = coordinates(titleTemplate, session.center)
+                .replace("%status%", status)
                 .replace("%time%", formatTime(remaining));
         bossBar.setColor(configuredBossBarColor());
         bossBar.setTitle(Text.legacy(title));
