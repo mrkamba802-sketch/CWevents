@@ -656,6 +656,13 @@ public final class RazlomManager {
             spider.setCustomNameVisible(true);
             spider.setPersistent(true);
             spider.setRemoveWhenFarAway(false);
+            spider.setAware(true);
+            double followRange = Math.max(1.0,
+                    config.getDouble("rift.spiders.follow-range", 30.0));
+            AttributeInstance followRangeAttribute = spider.getAttribute(Attribute.FOLLOW_RANGE);
+            if (followRangeAttribute != null) {
+                followRangeAttribute.setBaseValue(followRange);
+            }
             AttributeInstance maxHealth = spider.getAttribute(Attribute.MAX_HEALTH);
             if (maxHealth != null) {
                 maxHealth.setBaseValue(search.spiderHealth);
@@ -941,7 +948,7 @@ public final class RazlomManager {
         if (session.phase == Phase.WARNING) {
             remaining = session.warningRemaining;
             titleTemplate = config.getString("bossbar.title",
-                    "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fX: %x% Z: %z% &8| &b%time%");
+                    "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fX: %x% Z: %z% &8| &b%time%");
             progress = session.warningRemaining / (double) Math.max(1, session.warningTotal);
         } else if (session.phase == Phase.ACTIVE) {
             remaining = session.activeRemaining;
@@ -949,18 +956,18 @@ public final class RazlomManager {
                     ? "bossbar.warning-title" : "bossbar.title";
             titleTemplate = config.getString(activeTitlePath,
                     config.getString("bossbar.title",
-                            "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fX: %x% Z: %z% &8| &b%time%"));
+                            "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fX: %x% Z: %z% &8| &b%time%"));
             progress = session.activeRemaining / (double) Math.max(1,
                     config.getLong("lifetime-seconds", 3600L));
         } else if (session.phase == Phase.COLLAPSING) {
             remaining = Math.max(0, (session.collapseTotalTicks - session.collapseTicks) / 20);
             titleTemplate = config.getString("bossbar.warning-title",
-                    "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
+                    "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fСХЛОПЫВАЕТСЯ &8| &b%time%");
             progress = 1.0 - session.collapseTicks / (double) Math.max(1, session.collapseTotalTicks);
         } else {
             remaining = 0;
             titleTemplate = config.getString("bossbar.title",
-                    "&l<blue-gradient>ТЕКТОНИЧЕСКИЙ РАЗЛОМ</blue-gradient> &8» &fОткрывается...");
+                    "&b&lТЕКТОНИЧЕСКИЙ РАЗЛОМ &8» &fОткрывается...");
             progress = 1.0;
         }
 
