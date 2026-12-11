@@ -349,6 +349,25 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 config.set("config-version", 13);
             }
 
+            if (previousConfigVersion < 14) {
+                // Новые стандартные значения аирдропа. Меняем только прежние
+                // дефолты версии 13, чтобы сохранить индивидуальные настройки.
+                if (config.getInt("loot.min-items-per-airdrop", 6) == 6) {
+                    config.set("loot.min-items-per-airdrop", 7);
+                }
+                if (config.getInt("loot.max-items-per-airdrop", 15) == 15) {
+                    config.set("loot.max-items-per-airdrop", 16);
+                }
+                if (config.getInt("event.loot-fountain-seconds", 10) == 10) {
+                    config.set("event.loot-fountain-seconds", 8);
+                }
+                if (Math.abs(config.getDouble("protection.weakness-chance", 19.0) - 19.0)
+                        < 0.0001) {
+                    config.set("protection.weakness-chance", 5.0);
+                }
+                config.set("config-version", 14);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
