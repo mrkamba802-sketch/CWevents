@@ -7,6 +7,22 @@ author: ClacyWorld
 website: https://github.com/mrkamba802-sketch/CWevents
 softdepend:
   - WorldGuard
+  - GriefPrevention
+  - GriefDefender
+  - Lands
+  - Residence
+  - Towny
+  - Factions
+  - FactionsUUID
+  - PlotSquared
+  - BentoBox
+  - ProtectionStones
+  - LWC
+  - LWCX
+  - LockettePro
+  - BlockLocker
+  - HuskClaims
+  - RedProtect
 
 commands:
   cwairdrop:
