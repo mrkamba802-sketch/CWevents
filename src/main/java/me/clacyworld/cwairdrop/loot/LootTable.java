@@ -76,7 +76,12 @@ public final class LootTable {
         if (section == null) {
             return List.of();
         }
-        return section.getKeys(false).stream().sorted(Comparator.naturalOrder()).toList();
+        return section.getKeys(false).stream()
+                // Config defaults are inherited by the live configuration. A null assignment
+                // can therefore reveal the bundled default again; a persisted tombstone hides it.
+                .filter(key -> !config.getBoolean(path(key) + ".deleted", false))
+                .sorted(Comparator.naturalOrder())
+                .toList();
     }
 
     public double getChance(String key) {
@@ -96,10 +101,13 @@ public final class LootTable {
     }
 
     public boolean remove(String key) {
-        if (!config.contains(path(key))) {
+        if (!config.contains(path(key))
+                || config.getBoolean(path(key) + ".deleted", false)) {
             return false;
         }
-        config.set(path(key), null);
+        // Do not remove the whole section: bundled defaults would become visible again
+        // and the menu could render an empty/default item (often STONE) in its place.
+        config.set(path(key) + ".deleted", true);
         saveAction.run();
         return true;
     }
@@ -172,7 +180,7 @@ public final class LootTable {
         }
         for (String key : root.getKeys(false)) {
             ConfigurationSection section = root.getConfigurationSection(key);
-            if (section == null) {
+            if (section == null || section.getBoolean("deleted", false)) {
                 continue;
             }
             double chance = Math.max(0.0, Math.min(100.0, section.getDouble("chance", 0.0)));
