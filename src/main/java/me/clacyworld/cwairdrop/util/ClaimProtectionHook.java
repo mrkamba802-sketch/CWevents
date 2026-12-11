@@ -2,6 +2,7 @@ package me.clacyworld.cwairdrop.util;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -21,6 +22,7 @@ public final class ClaimProtectionHook {
     private final JavaPlugin plugin;
     private boolean initialized;
     private Plugin griefPreventionPlugin;
+    private Object griefPreventionInstance;
     private Object griefPreventionDataStore;
     private Method getClaimAtMethod;
     private boolean griefPreventionAvailable;
@@ -61,6 +63,26 @@ public final class ClaimProtectionHook {
         }
     }
 
+    /** Checks the configured GriefPrevention claim-modification tool. */
+    public boolean isClaimModificationTool(Material material) {
+        if (material == null) {
+            return false;
+        }
+        initialize();
+        if (griefPreventionPlugin == null || !griefPreventionPlugin.isEnabled()) {
+            return false;
+        }
+        try {
+            Field field = griefPreventionInstance.getClass()
+                    .getField("config_claims_modificationTool");
+            Object configured = field.get(griefPreventionInstance);
+            return configured == material;
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            logFailure(exception);
+            return material == Material.GOLDEN_SHOVEL;
+        }
+    }
+
     private void initialize() {
         if (initialized) {
             return;
@@ -83,6 +105,7 @@ public final class ClaimProtectionHook {
             if (instance == null) {
                 instance = griefPreventionPlugin;
             }
+            griefPreventionInstance = instance;
 
             Field dataStoreField = griefPreventionClass.getField("dataStore");
             griefPreventionDataStore = dataStoreField.get(instance);
