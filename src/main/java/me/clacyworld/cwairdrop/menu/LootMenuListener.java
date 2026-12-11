@@ -42,47 +42,25 @@ public final class LootMenuListener implements Listener {
             return;
         }
 
-        if (rawSlot < LootMenu.PAGE_SIZE) {
-            String key = menu.getKeyAt(holder.getPage(), rawSlot);
-            if (key == null) {
-                return;
-            }
-
-            if (event.getClick() == ClickType.RIGHT) {
-                double step = Math.max(0.01,
-                        lootTable.getConfig().getDouble("loot.gui.chance-step", 1.0));
-                if (lootTable.adjustChance(key, step)) {
-                    sendConfigured(player, "messages.loot-menu-chance-up",
-                            "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%.",
-                            key, format(lootTable.getChance(key)));
-                }
-                reopen(player, holder.getPage());
-            } else if (event.getClick() == ClickType.LEFT) {
-                double step = Math.max(0.01,
-                        lootTable.getConfig().getDouble("loot.gui.chance-step", 1.0));
-                if (lootTable.adjustChance(key, -step)) {
-                    sendConfigured(player, "messages.loot-menu-chance-down",
-                            "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%.",
-                            key, format(lootTable.getChance(key)));
-                }
-                reopen(player, holder.getPage());
-            } else if (event.getClick() == ClickType.MIDDLE
-                    || event.getClick() == ClickType.SHIFT_LEFT
-                    || event.getClick() == ClickType.SHIFT_RIGHT) {
-                if (lootTable.remove(key)) {
-                    sendConfigured(player, "messages.loot-menu-removed",
-                            "&cПредмет &f%item% &cудалён из таблицы лута.", key, "");
-                }
-                reopen(player, holder.getPage());
+        // Handle navigation controls before the item slots so page buttons can never
+        // be interpreted as loot entries.
+        if (rawSlot == LootMenu.PREVIOUS_SLOT) {
+            if (holder.getPage() > 0) {
+                reopen(player, holder.getPage() - 1);
             }
             return;
         }
-
-        if (rawSlot == LootMenu.PREVIOUS_SLOT) {
-            reopen(player, holder.getPage() - 1);
-        } else if (rawSlot == LootMenu.CLOSE_SLOT) {
+        if (rawSlot == LootMenu.NEXT_SLOT) {
+            if (holder.getPage() + 1 < menu.getPageCount()) {
+                reopen(player, holder.getPage() + 1);
+            }
+            return;
+        }
+        if (rawSlot == LootMenu.CLOSE_SLOT) {
             player.closeInventory();
-        } else if (rawSlot == LootMenu.ADD_SLOT) {
+            return;
+        }
+        if (rawSlot == LootMenu.ADD_SLOT) {
             ItemStack hand = player.getInventory().getItemInMainHand();
             double defaultChance = lootTable.getConfig().getDouble("loot.default-chance", 1.0);
             String key = lootTable.addFromItem(hand, defaultChance);
@@ -97,8 +75,43 @@ public final class LootMenuListener implements Listener {
                         key, format(defaultChance));
             }
             reopen(player, holder.getPage());
-        } else if (rawSlot == LootMenu.NEXT_SLOT) {
-            reopen(player, holder.getPage() + 1);
+            return;
+        }
+        if (rawSlot >= LootMenu.PAGE_SIZE) {
+            return;
+        }
+
+        String key = menu.getKeyAt(holder.getPage(), rawSlot);
+        if (key == null) {
+            return;
+        }
+
+        if (event.getClick() == ClickType.RIGHT) {
+            double step = Math.max(0.01,
+                    lootTable.getConfig().getDouble("loot.gui.chance-step", 1.0));
+            if (lootTable.adjustChance(key, step)) {
+                sendConfigured(player, "messages.loot-menu-chance-up",
+                        "&aШанс &f%item% &aувеличен. Теперь: &f%chance%%.",
+                        key, format(lootTable.getChance(key)));
+            }
+            reopen(player, holder.getPage());
+        } else if (event.getClick() == ClickType.LEFT) {
+            double step = Math.max(0.01,
+                    lootTable.getConfig().getDouble("loot.gui.chance-step", 1.0));
+            if (lootTable.adjustChance(key, -step)) {
+                sendConfigured(player, "messages.loot-menu-chance-down",
+                        "&eШанс &f%item% &eуменьшен. Теперь: &f%chance%%.",
+                        key, format(lootTable.getChance(key)));
+            }
+            reopen(player, holder.getPage());
+        } else if (event.getClick() == ClickType.MIDDLE
+                || event.getClick() == ClickType.SHIFT_LEFT
+                || event.getClick() == ClickType.SHIFT_RIGHT) {
+            if (lootTable.remove(key)) {
+                sendConfigured(player, "messages.loot-menu-removed",
+                        "&cПредмет &f%item% &cудалён из таблицы лута.", key, "");
+            }
+            reopen(player, holder.getPage());
         }
     }
 
