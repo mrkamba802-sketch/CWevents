@@ -150,8 +150,8 @@ public final class EventClaimCreationListener implements Listener {
         }
         // LWC/Lockette/BlockLocker: lock/private commands create block-level
         // protection and must be disabled even for players with event bypass.
-        if (Set.of("lock", "cprivate", "lockette", "lockettepro", "blocklocker")
-                .contains(root)) {
+        if (Set.of("lock", "cprivate", "cpublic", "cdonation", "lockette",
+                "lockettepro", "blocklocker").contains(root)) {
             return true;
         }
 
@@ -174,6 +174,8 @@ public final class EventClaimCreationListener implements Listener {
                     Set.of("claim", "create", "define").contains(sub);
             case "ps", "protectionstones" ->
                     Set.of("claim", "create").contains(sub);
+            case "rg", "region", "worldguard" ->
+                    Set.of("define", "claim", "redefine").contains(sub);
             case "gd", "griefdefender" ->
                     sub.equals("claim") || (sub.equals("create") && nested.equals("claim"));
             case "huskhc", "huskhclaims", "hc" ->
