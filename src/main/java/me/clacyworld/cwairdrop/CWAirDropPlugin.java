@@ -107,7 +107,7 @@ public final class CWAirDropPlugin extends JavaPlugin {
         // только создание новых приватных регионов/claims в активных зонах.
         getServer().getPluginManager().registerEvents(
                 new EventClaimCreationListener(
-                        airDropManagers.values(), razlomManager, claimProtectionHook), this);
+                        this, airDropManagers.values(), razlomManager, claimProtectionHook), this);
 
         PluginCommand command = Objects.requireNonNull(
                 getCommand("cwairdrop"),
