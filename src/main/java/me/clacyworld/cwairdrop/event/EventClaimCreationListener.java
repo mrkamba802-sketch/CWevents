@@ -16,6 +16,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.IOException;
@@ -95,6 +96,22 @@ public final class EventClaimCreationListener implements Listener {
         deny(event.getPlayer(), event);
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onPrivateSign(SignChangeEvent event) {
+        if (!isInsideAnyEvent(event.getBlock().getLocation())) {
+            return;
+        }
+
+        for (String line : event.getLines()) {
+            String normalized = line == null ? "" : line.trim().toLowerCase(Locale.ROOT);
+            if (normalized.equals("[private]") || normalized.equals("[more users]")
+                    || normalized.equals("[everyone]") || normalized.equals("[redstone]")) {
+                deny(event.getPlayer(), event);
+                return;
+            }
+        }
+    }
+
     private boolean isInsideAnyEvent(Location location) {
         if (location == null) {
             return false;
@@ -125,6 +142,12 @@ public final class EventClaimCreationListener implements Listener {
 
         // GriefPrevention и GriefDefender claim-creation commands.
         if (root.equals("claim") || root.equals("gpclaim")) {
+            return true;
+        }
+        // LWC/Lockette/BlockLocker: lock/private commands create block-level
+        // protection and must be disabled even for players with event bypass.
+        if (Set.of("lock", "cprivate", "lockette", "lockettepro", "blocklocker")
+                .contains(root)) {
             return true;
         }
 
