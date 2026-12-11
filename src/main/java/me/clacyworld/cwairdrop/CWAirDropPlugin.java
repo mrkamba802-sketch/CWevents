@@ -368,6 +368,12 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 config.set("config-version", 14);
             }
 
+            if (previousConfigVersion < 15) {
+                // Добавлен отдельный настраиваемый текст запрета создания приватов.
+                // Новое значение берётся из resource defaults; пользовательские поля сохранены.
+                config.set("config-version", 15);
+            }
+
             config.save(file);
         } catch (IOException | NullPointerException exception) {
             getLogger().severe("Не удалось загрузить " + id + ".yml: " + exception.getMessage());
@@ -564,6 +570,12 @@ public final class CWAirDropPlugin extends JavaPlugin {
                 // Новые bossbar.format и bossbar.statuses автоматически добавляются
                 // из defaults; не перезаписываем прежние пользовательские поля.
                 razlomConfig.set("config-version", 9);
+            }
+
+            if (previousConfigVersion < 10) {
+                // Добавлен отдельный настраиваемый текст запрета создания приватов.
+                // Новое значение берётся из resource defaults; пользовательские поля сохранены.
+                razlomConfig.set("config-version", 10);
             }
 
             saveRazlomConfig();

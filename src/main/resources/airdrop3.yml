@@ -1,5 +1,5 @@
 # CW-AirDrop by ClacyWorld
-config-version: 14
+config-version: 15
 # Время открытия и события задаётся в секундах, период автостарта — в минутах.
 
 auto:
@@ -102,6 +102,7 @@ loot:
 
 messages:
   prefix: "&8[&cАирдроп&8] "
+  private-creation-denied: "%prefix%&dВ зоне легендарного аирдропа запрещено создавать приваты!"
   start: "&fНачался &r%event-name%&f! Координаты: &e%x%, %y%, %z%&f."
   start-failed: "&cНе удалось найти безопасное место для груза. Проверьте мир и радиус поиска."
   already-running: "&cЭтот аирдроп уже запущен."

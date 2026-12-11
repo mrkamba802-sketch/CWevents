@@ -38,7 +38,7 @@ import java.util.stream.Stream;
  */
 public final class EventClaimCreationListener implements Listener {
 
-    private static final String DENIED_MESSAGE =
+    private static final String DEFAULT_DENIED_MESSAGE =
             "&cСоздавать новые приваты в зонах ивентов запрещено.";
     private static final Pattern PROTECTION_STONE_TYPE =
             Pattern.compile("(?im)^\\s*type\\s*=\\s*[\"']([^\"']+)[\"']");
@@ -75,7 +75,7 @@ public final class EventClaimCreationListener implements Listener {
             return;
         }
 
-        deny(event.getPlayer(), event);
+        deny(event.getPlayer(), event, event.getBlockPlaced().getLocation());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
@@ -89,13 +89,14 @@ public final class EventClaimCreationListener implements Listener {
         if (!isInsideAnyEvent(player.getLocation()) && !isInsideAnyEvent(clicked)) {
             return;
         }
+        Location deniedLocation = isInsideAnyEvent(clicked) ? clicked : player.getLocation();
 
         ItemStack item = event.getItem();
         if (item == null || !claimProtection.isClaimModificationTool(item.getType())) {
             return;
         }
 
-        deny(player, event);
+        deny(player, event, deniedLocation);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
@@ -105,7 +106,7 @@ public final class EventClaimCreationListener implements Listener {
             return;
         }
 
-        deny(event.getPlayer(), event);
+        deny(event.getPlayer(), event, event.getPlayer().getLocation());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
@@ -118,7 +119,7 @@ public final class EventClaimCreationListener implements Listener {
             String normalized = line == null ? "" : line.trim().toLowerCase(Locale.ROOT);
             if (normalized.equals("[private]") || normalized.equals("[more users]")
                     || normalized.equals("[everyone]") || normalized.equals("[redstone]")) {
-                deny(event.getPlayer(), event);
+                deny(event.getPlayer(), event, event.getBlock().getLocation());
                 return;
             }
         }
@@ -204,11 +205,31 @@ public final class EventClaimCreationListener implements Listener {
         return normalized;
     }
 
-    private void deny(Player player, org.bukkit.event.Cancellable event) {
+    private void deny(Player player, org.bukkit.event.Cancellable event, Location location) {
         event.setCancelled(true);
         if (player != null) {
-            player.sendMessage(Text.component(DENIED_MESSAGE));
+            player.sendMessage(Text.component(privateCreationDeniedMessage(location)));
         }
+    }
+
+    /**
+     * Берёт текст запрета из файла именно того события, в зоне которого
+     * игрок пытается создать приват. Для каждого события есть независимая настройка.
+     */
+    private String privateCreationDeniedMessage(Location location) {
+        for (AirDropManager manager : airdropManagers) {
+            if (manager.isInsideZone(location)) {
+                return manager.getConfig().getString(
+                                "messages.private-creation-denied", DEFAULT_DENIED_MESSAGE)
+                        .replace("%prefix%", manager.getConfig().getString("messages.prefix", ""));
+            }
+        }
+
+        if (razlomManager.isInsideEventZone(location)) {
+            return razlomManager.getPrivateCreationDeniedMessage();
+        }
+
+        return DEFAULT_DENIED_MESSAGE;
     }
 
     private void loadProtectionStoneMaterials() {

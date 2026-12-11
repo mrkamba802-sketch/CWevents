@@ -97,6 +97,12 @@ public final class RazlomManager {
         return startEvent(false);
     }
 
+    public String getPrivateCreationDeniedMessage() {
+        return config.getString("messages.private-creation-denied",
+                        "%prefix%&cВ зоне тектонического разлома запрещено создавать приваты!")
+                .replace("%prefix%", config.getString("messages.prefix", ""));
+    }
+
     private boolean startEvent(boolean automatic) {
         if (active != null || starting) {
             if (!automatic) {
