@@ -60,7 +60,9 @@ public final class EventClaimCreationListener implements Listener {
         loadProtectionStoneMaterials();
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    // WeelsBlockPrivates handles private placement at HIGH and ignores cancelled events.
+    // Cancel first so its RegionListener never creates a region for this placement.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
     public void onPrivateBlockPlace(BlockPlaceEvent event) {
         if (!isInsideAnyEvent(event.getBlockPlaced().getLocation())) {
             return;
